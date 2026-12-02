@@ -21,12 +21,12 @@ export function transitionType(prev, now) {
   return null;
 }
 
-export async function runSource(source, { repo, engine, fetchImpl, skipGuards = false }) {
+export async function runSource(source, { repo, engine, fetchImpl, skipGuards = false, deadline = Infinity }) {
   const events = repo.events();
   const label = source.label || hostLabel(source.url);
   const created = [];
   try {
-    const page = await politeFetch(source.url, { fetchImpl, skipGuards, accept: source.kind === 'feed' ? 'application/rss+xml,application/atom+xml,application/xml,text/xml' : undefined });
+    const page = await politeFetch(source.url, { fetchImpl, skipGuards, deadline, accept: source.kind === 'feed' ? 'application/rss+xml,application/atom+xml,application/xml,text/xml' : undefined });
 
     if (source.kind === 'product') {
       const products = extractProducts(page.body);
@@ -106,13 +106,13 @@ export async function runSource(source, { repo, engine, fetchImpl, skipGuards = 
   }
 }
 
-export async function runDue({ repo, engine, fetchImpl, all = false, deadline = Infinity }) {
+export async function runDue({ repo, engine, fetchImpl, all = false, deadline = Infinity, skipGuards = false }) {
   const list = (all ? repo.sources().filter((s) => s.active) : repo.dueSources())
     .sort((a, b) => Date.parse(a.last_checked || 0) - Date.parse(b.last_checked || 0)); // les plus anciennes d'abord
   const out = [];
   for (const s of list) {
     if (Date.now() > deadline - 6000) break; // le reste passera au prochain cycle
-    out.push({ id: s.id, ...(await runSource(s, { repo, engine, fetchImpl })) });
+    out.push({ id: s.id, ...(await runSource(s, { repo, engine, fetchImpl, deadline, skipGuards })) });
   }
   return out;
 }

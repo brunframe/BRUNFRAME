@@ -53,13 +53,13 @@ export function parseRobots(txt, ua = 'VigieTCG') {
   };
 }
 
-async function robotsAllows(u, fetchImpl) {
+async function robotsAllows(u, fetchImpl, timeoutMs = 15_000) {
   const key = u.origin;
   const cached = robotsCache.get(key);
   if (!cached || Date.now() - cached.at > 12 * 3600e3) {
     let allow;
     try {
-      const res = await fetchImpl(`${u.origin}/robots.txt`, { headers: { 'user-agent': UA() }, signal: AbortSignal.timeout(15_000) });
+      const res = await fetchImpl(`${u.origin}/robots.txt`, { headers: { 'user-agent': UA() }, signal: AbortSignal.timeout(timeoutMs) });
       if (res.status >= 500) allow = () => false; // serveur en erreur : on s'abstient
       else if (!res.ok) allow = () => true; // pas de robots.txt
       else allow = parseRobots(await res.text(), UA());
@@ -71,20 +71,21 @@ async function robotsAllows(u, fetchImpl) {
 
 const ANTI_BOT = /captcha|cf-challenge|challenge-platform|datadome|px-captcha|access denied|are you a robot|perimeterx|pardon our interruption|think you were a bot|incapsula|just a moment\.\.\.|attention required|enable javascript and cookies/i;
 
-export async function politeFetch(url, { fetchImpl = fetch, accept = 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8', skipGuards = false } = {}) {
+export async function politeFetch(url, { fetchImpl = fetch, accept = 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8', skipGuards = false, deadline = Infinity } = {}) {
+  const left = (cap) => { const ms = Math.min(cap, deadline - Date.now() - 1500); if (ms < 1000) throw new Error('Temps du passage écoulé : reprise au prochain cycle'); return ms; };
   const u = skipGuards ? new URL(url) : await assertPublicUrl(url);
-  if (!(await robotsAllows(u, fetchImpl))) throw new BlockedError(`robots.txt interdit ${u.pathname}`);
+  if (!(await robotsAllows(u, fetchImpl, left(8_000)))) throw new BlockedError(`robots.txt interdit ${u.pathname}`);
   const wait = (lastHit.get(u.host) || 0) + HOST_MIN_INTERVAL_MS() - Date.now();
-  if (wait > 0) await new Promise((r) => setTimeout(r, wait));
+  if (wait > 0) { if (Date.now() + wait > deadline - 3000) throw new Error('Temps du passage écoulé : reprise au prochain cycle'); await new Promise((r) => setTimeout(r, wait)); }
   lastHit.set(u.host, Date.now());
   let res; let current = u;
   for (let hop = 0; ; hop++) {
-    res = await fetchImpl(current, { headers: { 'user-agent': UA(), accept, 'accept-language': 'fr-FR,fr;q=0.9' }, redirect: 'manual', signal: AbortSignal.timeout(25_000) });
+    res = await fetchImpl(current, { headers: { 'user-agent': UA(), accept, 'accept-language': 'fr-FR,fr;q=0.9' }, redirect: 'manual', signal: AbortSignal.timeout(left(25_000)) });
     const loc = res.status >= 300 && res.status < 400 && res.headers.get('location');
     if (!loc) break;
     if (hop >= 5) throw new Error('Trop de redirections');
     current = skipGuards ? new URL(loc, current) : await assertPublicUrl(new URL(loc, current).href); // jamais vers une adresse interne
-    if (!(await robotsAllows(current, fetchImpl))) throw new BlockedError(`robots.txt interdit ${current.pathname}`);
+    if (!(await robotsAllows(current, fetchImpl, left(8_000)))) throw new BlockedError(`robots.txt interdit ${current.pathname}`);
   }
   const body = await res.text();
   if (res.status === 403 || res.status === 429 || (res.status === 503 && ANTI_BOT.test(body))) {

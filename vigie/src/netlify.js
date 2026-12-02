@@ -9,7 +9,7 @@ import { fetchStoresFromOSM } from './osm.js';
 const sha = (s) => createHash('sha256').update(String(s)).digest('hex');
 export const internalKey = (env) => (env.ADMIN_TOKEN ? sha(`vigie-internal:${env.ADMIN_TOKEN}`) : null);
 
-export function createNetlifyRuntime({ getStore, env = process.env, fetchImpl }) {
+export function createNetlifyRuntime({ getStore, env = process.env, fetchImpl, skipGuards = false /* tests uniquement */ }) {
   env.VIGIE_OUTBOX ||= '/tmp/vigie-outbox.jsonl';
   env.HOST_MIN_INTERVAL_MS ||= '4000';
   const appEnv = { ...env, WATCHERS: 'off' };
@@ -53,14 +53,14 @@ export function createNetlifyRuntime({ getStore, env = process.env, fetchImpl })
   }
 
   /** Veille planifiée : sources dues (budget de temps), et import OSM automatique si la base magasins est vide. */
-  async function watch({ budgetMs = 22_000, baseUrl } = {}) {
+  async function watch({ budgetMs = 20_000, baseUrl } = {}) {
     const deadline = Date.now() + budgetMs;
     let needImport = false;
     const results = await db.write(async ({ repo, app }) => {
       const real = repo.stores({ includeInactive: true }).filter((s) => !s.demo && s.scope === 'physical').length;
       const last = repo.getSetting('osm_import_requested_at');
       if (!real && (!last || Date.now() - Date.parse(last) > 6 * 3600e3)) { repo.setSetting('osm_import_requested_at', new Date().toISOString()); needImport = true; }
-      const out = await runDue({ repo, engine: app.engine, fetchImpl, deadline });
+      const out = await runDue({ repo, engine: app.engine, fetchImpl, deadline, skipGuards });
       repo.setSetting('last_watch', { at: new Date().toISOString(), sources: out.length, signals: out.reduce((n, r) => n + r.created.length, 0) });
       return out;
     });

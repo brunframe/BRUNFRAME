@@ -83,6 +83,21 @@ test('import OSM : classement des enseignes, exclusion des formats de proximité
   assert.equal(again.added, 0, 'réimport sans doublon');
 });
 
+test('veille : une source lente ne fait jamais dépasser le budget du passage', async () => {
+  const slow = async (url, opts = {}) => {
+    if (String(url).endsWith('/robots.txt')) return new Response('', { status: 404 });
+    return new Promise((resolve, reject) => {
+      const t = setTimeout(() => resolve(new Response('<p>Pokémon 30 ans : arrivage samedi</p>')), 60_000);
+      opts.signal?.addEventListener('abort', () => { clearTimeout(t); reject(new Error('aborted')); });
+    });
+  };
+  const rt2 = createNetlifyRuntime({ getStore: () => blobs, env: { ADMIN_TOKEN: ADMIN, PUBLIC_BASE_URL: 'https://vigie.example' }, fetchImpl: slow, skipGuards: true });
+  await rt2.db.write(({ repo }) => repo.saveSource({ kind: 'page', url: 'https://lent.example/', source_kind: 'press', scope: 'online', interval_min: 5 }));
+  const t0 = Date.now();
+  await rt2.watch({ budgetMs: 6000 });
+  assert.ok(Date.now() - t0 < 8000, `passage terminé en ${Date.now() - t0} ms`);
+});
+
 test('déclenchement admin de l’import via la fonction de fond', async () => {
   const r = await json(await runtime().api(req('POST', '/api/admin/import-stores', {}, { authorization: `Bearer ${ADMIN}` })));
   assert.equal(r.status, 200);
