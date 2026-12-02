@@ -4,7 +4,10 @@ const $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const ss = { get: (k) => { try { return sessionStorage.getItem(k); } catch { return null; } }, set: (k, v) => { try { sessionStorage.setItem(k, v); } catch { /* */ } } };
 const fmt = (iso) => (iso ? new Intl.DateTimeFormat('fr-FR', { timeZone: 'Europe/Paris', dateStyle: 'short', timeStyle: 'short' }).format(new Date(iso)) : '—');
-let TOKEN = ss.get('vigie.admin') || '';
+const ls = { get: (k) => { try { return localStorage.getItem(k); } catch { return null; } }, set: (k, v) => { try { v ? localStorage.setItem(k, v) : localStorage.removeItem(k); } catch { /* */ } } };
+const fromLink = new URLSearchParams(location.hash.slice(1)).get('token');
+if (fromLink) { ls.set('vigie.admin', fromLink); history.replaceState(null, '', location.pathname); }
+let TOKEN = fromLink || ss.get('vigie.admin') || ls.get('vigie.admin') || '';
 let META, COMMUNES = [], STORES = [];
 
 async function api(path, { method = 'GET', body } = {}) {
@@ -224,7 +227,8 @@ async function loadDiscord() {
 }
 
 async function start() {
-  try { await api('/api/admin/overview'); } catch (e) { $('#locked').hidden = false; $('#locked').textContent = e.message; return; }
+  try { await api('/api/admin/overview'); } catch (e) { ls.set('vigie.admin', null); $('#locked').hidden = false; $('#locked').textContent = e.message; return; }
+  $('#login').hidden = true;
   $('#locked').hidden = true;
   META = await (await fetch('/api/meta')).json();
   COMMUNES = await (await fetch('/api/communes')).json();
@@ -233,5 +237,5 @@ async function start() {
   $$('#admin-tabs .tab').forEach((b) => { b.onclick = () => show(b.dataset.view); });
   show('mod');
 }
-$('#login').onsubmit = (e) => { e.preventDefault(); TOKEN = $('#token').value.trim(); ss.set('vigie.admin', TOKEN); start(); };
+$('#login').onsubmit = (e) => { e.preventDefault(); TOKEN = $('#token').value.trim(); ss.set('vigie.admin', TOKEN); ls.set('vigie.admin', TOKEN); start(); };
 if (TOKEN) start();
