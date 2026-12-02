@@ -24,7 +24,7 @@ const storeName = (id) => STORES.find((s) => s.id === id)?.name || (id ? `#${id}
 function show(view) {
   $$('#admin-tabs .tab').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.view === view)));
   $$('main > .view').forEach((v) => { v.hidden = v.id !== `view-${view}`; });
-  ({ mod: loadMod, stores: loadStores, communes: loadCommunes, events: loadEvents, sources: loadSources, discord: loadDiscord }[view] || (() => {}))();
+  ({ home: loadHome, mod: loadMod, stores: loadStores, communes: loadCommunes, events: loadEvents, sources: loadSources, discord: loadDiscord }[view] || (() => {}))();
 }
 
 function signalRow(s, actions) {
@@ -226,6 +226,52 @@ async function loadDiscord() {
   $('#thresholds').innerHTML = `Publication automatique à partir de : <strong>${esc(META.reliability[o.thresholds.autoPublish].label)}</strong> · Envoi dans les salons à partir de : <strong>${esc(META.reliability[o.thresholds.channel].label)}</strong> · Surveillance automatique : ${o.watchers ? 'active' : 'désactivée'}.`;
 }
 
+// ---------- Écran simple ----------
+const ago = (iso) => { if (!iso) return null; const m = Math.round((Date.now() - Date.parse(iso)) / 60000); return m < 1 ? 'à l’instant' : m < 60 ? `il y a ${m} min` : `il y a ${Math.round(m / 60)} h`; };
+async function loadHome() {
+  const o = await api('/api/admin/overview');
+  const main = o.channels[0];
+  const discordOk = !!main?.configured;
+  const watchOk = o.lastWatch && Date.now() - Date.parse(o.lastWatch.at) < 40 * 60e3;
+  $('#home-status').innerHTML = discordOk && watchOk
+    ? '<span class="dot ok"></span><div><strong>Tout marche.</strong><span>Tu n’as rien à faire.</span></div>'
+    : discordOk ? '<span class="dot warn"></span><div><strong>Discord est branché.</strong><span>La surveillance redémarre toute seule dans quelques minutes.</span></div>'
+      : '<span class="dot todo"></span><div><strong>Il reste une seule chose à faire :</strong><span>brancher Discord (étape 1, 1 minute).</span></div>';
+  $('#discord-state').innerHTML = discordOk ? '<span class="ok-txt">🟢 Branché</span>' : '<span class="todo-txt">À faire</span>';
+  $('#discord-todo').hidden = discordOk; $('#discord-done').hidden = !discordOk;
+  const s = o.sourcesSummary;
+  $('#watch-state').innerHTML = watchOk ? '<span class="ok-txt">🟢 Active</span>' : '<span class="muted">En route</span>';
+  $('#watch-text').textContent = `VIGIE regarde ${s.active} sites toutes les 10 minutes (${o.realStores} magasins du 67 sur la carte). Dernier passage : ${ago(o.lastWatch?.at) || 'bientôt'}.`;
+  $('#pending-text').textContent = o.pending.length ? `${o.pending.length} info${o.pending.length > 1 ? 's' : ''} envoyée${o.pending.length > 1 ? 's' : ''} par des visiteurs. Tu peux les vérifier si tu veux, sinon elles restent cachées.` : 'Rien à vérifier.';
+  $('#home-mod').hidden = !o.pending.length;
+}
+$('#connect-form').onsubmit = async (e) => {
+  e.preventDefault();
+  const btn = $('#connect-btn'); btn.disabled = true; btn.textContent = 'Branchement…'; $('#connect-msg').className = 'simple-msg'; $('#connect-msg').textContent = '';
+  try {
+    await api('/api/admin/discord/connect', { method: 'POST', body: { url: $('#connect-url').value } });
+    $('#connect-url').value = '';
+    await loadHome();
+    $('#test-msg').className = 'simple-msg ok'; $('#test-msg').textContent = '✅ C’est branché ! Regarde ton salon Discord : un message de VIGIE vient d’arriver.';
+  } catch (err) { $('#connect-msg').className = 'simple-msg bad'; $('#connect-msg').textContent = `❌ ${err.message}`; }
+  finally { btn.disabled = false; btn.textContent = 'Brancher'; }
+};
+$('#home-test').onclick = async () => {
+  try { const o = await api('/api/admin/overview'); await api('/api/admin/discord/test', { method: 'POST', body: { channel: o.channels[0].channel } }); $('#test-msg').className = 'simple-msg ok'; $('#test-msg').textContent = '✅ Message envoyé. Regarde ton salon Discord.'; }
+  catch (err) { $('#test-msg').className = 'simple-msg bad'; $('#test-msg').textContent = `❌ ${err.message} — appuie sur « Changer de lien » et recolle-le.`; }
+};
+$('#home-change').onclick = () => { $('#discord-done').hidden = true; $('#discord-todo').hidden = false; $('#connect-url').focus(); };
+$('#home-mod').onclick = () => setMode('expert', 'mod');
+
+function setMode(mode, view) {
+  ls.set('vigie.admin.mode', mode);
+  $('#admin-tabs').hidden = mode !== 'expert';
+  $('#mode-toggle').hidden = false;
+  $('#mode-toggle').textContent = mode === 'expert' ? 'Mode simple' : 'Mode expert';
+  show(view || (mode === 'expert' ? 'mod' : 'home'));
+}
+$('#mode-toggle').onclick = () => setMode(ls.get('vigie.admin.mode') === 'expert' ? 'simple' : 'expert');
+
 async function start() {
   try { await api('/api/admin/overview'); } catch (e) { ls.set('vigie.admin', null); $('#locked').hidden = false; $('#locked').textContent = e.message; return; }
   $('#login').hidden = true;
@@ -235,7 +281,7 @@ async function start() {
   STORES = await api('/api/admin/stores');
   fillSelects();
   $$('#admin-tabs .tab').forEach((b) => { b.onclick = () => show(b.dataset.view); });
-  show('mod');
+  setMode(ls.get('vigie.admin.mode') === 'expert' ? 'expert' : 'simple');
 }
 $('#login').onsubmit = (e) => { e.preventDefault(); TOKEN = $('#token').value.trim(); ss.set('vigie.admin', TOKEN); ls.set('vigie.admin', TOKEN); start(); };
 if (TOKEN) start();

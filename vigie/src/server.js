@@ -210,6 +210,7 @@ export function createApp({ repo = openDb(), env = process.env, fetchImpl, hooks
       thresholds: { autoPublish: env.AUTO_PUBLISH_MIN_RELIABILITY || 'A_SURVEILLER', channel: env.CHANNEL_MIN_RELIABILITY || 'A_SURVEILLER' },
       watchers: env.WATCHERS !== 'off' || !!hooks.triggerImport,
       osmImport: repo.getSetting('osm_import'), lastWatch: repo.getSetting('last_watch'),
+      sourcesSummary: (() => { const all = repo.sources(); const active = all.filter((s) => s.active); return { total: all.length, active: active.length, ok: active.filter((s) => /^ok/.test(s.last_status || '')).length }; })(),
       realStores: repo.stores({ includeInactive: true }).filter((s) => !s.demo && s.source_ref?.startsWith('osm:')).length,
     };
   });
@@ -259,6 +260,19 @@ export function createApp({ repo = openDb(), env = process.env, fetchImpl, hooks
     if (url) hooks[body.channel] = url; else delete hooks[body.channel];
     repo.setSetting('discord_webhooks', hooks);
     return { ok: true, channel: body.channel, configured: !!url };
+  });
+  // Branchement en une étape : un seul lien, testé avant d'être enregistré. Toutes les alertes arrivent dans ce salon.
+  on('POST', '/api/admin/discord/connect', async ({ req, body }) => {
+    requireAdmin(req);
+    const url = String(body.url || '').trim();
+    if (!isDiscordWebhook(url)) throw httpError(400, 'Ce n’est pas le bon lien. Il doit commencer par https://discord.com/api/webhooks/');
+    const main = zonesCfg.department.channel;
+    const r = await deliverToChannel(main, '✅ VIGIE est branché ! Les alertes Pokémon arriveront ici.', { env: { [channelEnvName(main)]: url }, fetchImpl });
+    if (!r.ok) throw httpError(400, 'Discord refuse ce lien. Recopie-le depuis Discord avec « Copier l’URL du webhook ».');
+    const hooks = repo.getSetting('discord_webhooks', {});
+    hooks[main] = url;
+    repo.setSetting('discord_webhooks', hooks);
+    return { ok: true };
   });
   on('POST', '/api/admin/discord/test', async ({ req, body }) => {
     requireAdmin(req);

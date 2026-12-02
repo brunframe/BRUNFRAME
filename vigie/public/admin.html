@@ -12,12 +12,13 @@
 <body class="admin">
   <header class="appbar">
     <a class="brand" href="/"><img src="/icon.svg" alt="" width="32" height="32"><span class="wordmark">VIGIE</span><span class="brand-zone">ADMIN</span></a>
+    <button class="btn sm" type="button" id="mode-toggle" hidden style="margin-left:auto">Mode expert</button>
     <form id="login" class="appbar-end">
       <input type="password" id="token" placeholder="Jeton admin" aria-label="Jeton admin (ADMIN_TOKEN)" style="width:200px;min-height:38px">
       <button class="btn sm" type="submit">Connexion</button>
     </form>
   </header>
-  <nav class="admin-tabs" role="tablist" id="admin-tabs">
+  <nav class="admin-tabs" role="tablist" id="admin-tabs" hidden>
       <button class="tab" data-view="mod" aria-selected="true">🛡️ Modération <span class="count" id="pending-count" hidden></span></button>
       <button class="tab" data-view="new" aria-selected="false">➕ Nouveau signal</button>
       <button class="tab" data-view="stores" aria-selected="false">🏪 Magasins</button>
@@ -28,6 +29,44 @@
   </nav>
   <main>
     <p class="empty" id="locked">Ouvrez votre lien de connexion admin, ou saisissez le jeton admin (variable ADMIN_TOKEN du projet Netlify).</p>
+
+    <section class="view simple" id="view-home" hidden aria-live="polite">
+      <div class="big-status" id="home-status"></div>
+
+      <div class="card simple-card" id="home-discord">
+        <div class="simple-head"><span class="simple-num">1</span><h2>Discord</h2><span class="simple-state" id="discord-state"></span></div>
+        <div id="discord-todo">
+          <ol class="howto">
+            <li>Sur Discord, appuie sur le <strong>nom de ton serveur</strong> (tout en haut).</li>
+            <li>Va dans <strong>Paramètres</strong> → <strong>Intégrations</strong> → <strong>Webhooks</strong>.</li>
+            <li>Appuie sur <strong>Nouveau webhook</strong>, puis sur <strong>Copier l’URL du webhook</strong>.</li>
+            <li>Reviens ici, colle le lien dans la case, appuie sur <strong>Brancher</strong>.</li>
+          </ol>
+          <form id="connect-form" class="connect">
+            <label class="sr-only" for="connect-url">Lien Discord</label>
+            <input type="url" id="connect-url" placeholder="Colle le lien Discord ici" autocomplete="off" inputmode="url" required>
+            <button class="btn primary big" type="submit" id="connect-btn">Brancher</button>
+          </form>
+          <p class="simple-msg" id="connect-msg" role="status"></p>
+        </div>
+        <div id="discord-done" hidden>
+          <p>Les alertes arrivent dans ton salon Discord. Rien d’autre à faire.</p>
+          <div class="row"><button class="btn sm" type="button" id="home-test">Envoyer un message de test</button><button class="btn sm ghost" type="button" id="home-change">Changer de lien</button></div>
+          <p class="simple-msg" id="test-msg" role="status"></p>
+        </div>
+      </div>
+
+      <div class="card simple-card">
+        <div class="simple-head"><span class="simple-num">2</span><h2>Surveillance</h2><span class="simple-state" id="watch-state"></span></div>
+        <p id="watch-text"></p>
+      </div>
+
+      <div class="card simple-card">
+        <div class="simple-head"><span class="simple-num">3</span><h2>Infos des visiteurs</h2><span class="simple-state muted">facultatif</span></div>
+        <p id="pending-text"></p>
+        <div class="row"><button class="btn sm" type="button" id="home-mod" hidden>Les regarder</button><a class="btn sm ghost" href="/" target="_blank" rel="noopener">Voir le site</a></div>
+      </div>
+    </section>
 
     <section class="view" id="view-mod" hidden>
       <p class="notice">Règle : on ne publie jamais une rumeur comme certaine. « Confirmer » = vous avez vérifié une source officielle (page de l’enseigne, annonce publique du magasin). Sinon : ajoutez une source ou laissez le niveau actuel.</p>

@@ -340,6 +340,26 @@ th { color: var(--muted); font-weight: 650; font-size: 12px; text-transform: upp
 .t-ARRIVAGE { color: #ffb4b4; } .t-SORTIE { color: #ffd0a0; } .t-REASSORT { color: #ffe59a; } .t-STOCK_CONFIRME { color: #a8f0c8; } .t-INFORMATION { color: #b8dcff; } .t-RUPTURE { color: #c9ced6; }
 .r-CONFIRME { color: #a8f0c8; } .r-PROBABLE { color: #ffe59a; } .r-A_SURVEILLER { color: #ffd0a0; } .r-RUMEUR { color: #ffb4b4; }
 body.admin main { padding-bottom: 40px; }
+.view.simple { max-width: 640px; margin: 0 auto; width: 100%; font-size: 17px; }
+.big-status { display: flex; gap: 14px; align-items: center; padding: 18px; border-radius: 18px; background: var(--surface-2); border: 1px solid var(--line-2); }
+.big-status strong { display: block; font: 700 22px/1.2 var(--display); }
+.big-status span:not(.dot) { color: var(--muted); }
+.big-status .dot { width: 18px; height: 18px; border-radius: 50%; flex: none; }
+.big-status .dot.ok { background: var(--ok); box-shadow: 0 0 0 6px rgba(47, 209, 122, .18); }
+.big-status .dot.warn { background: var(--warn); box-shadow: 0 0 0 6px rgba(246, 201, 69, .18); }
+.big-status .dot.todo { background: var(--accent); box-shadow: 0 0 0 6px var(--accent-soft); }
+.simple-card { display: grid; gap: 14px; }
+.simple-head { display: flex; align-items: center; gap: 12px; }
+.simple-head h2 { margin: 0; font-size: 20px; }
+.simple-num { width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; background: var(--accent-soft); color: var(--accent); font: 700 16px/1 var(--display); flex: none; }
+.simple-state { margin-left: auto; font-size: 14px; font-weight: 700; }
+.ok-txt { color: var(--ok); } .todo-txt { color: var(--accent); }
+ol.howto { margin: 0; padding-left: 22px; display: grid; gap: 10px; line-height: 1.45; }
+.connect { display: grid; gap: 10px; }
+.connect input { min-height: 54px; font-size: 16px; }
+.btn.big { min-height: 56px; font-size: 18px; border-radius: 14px; }
+.simple-msg { margin: 0; font-weight: 600; }
+.simple-msg.ok { color: var(--ok); } .simple-msg.bad { color: #ff8a8a; }
 body.admin footer { padding-bottom: 18px; }
 
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; } }

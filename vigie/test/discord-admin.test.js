@@ -18,6 +18,22 @@ const call = async (method, path, body) => {
   return { status: res.status, data: await res.json() };
 };
 
+test('branchement en une étape : un seul lien reçoit tout (y compris les alertes en ligne)', async () => {
+  assert.equal((await call('POST', '/api/admin/discord/connect', { url: 'https://evil.example/x' })).status, 400);
+  assert.equal((await call('POST', '/api/admin/discord/connect', { url: 'https://discord.com/api/webhooks/1/mauvais' })).status, 400, 'lien refusé par Discord');
+  const before = posts.length;
+  assert.equal((await call('POST', '/api/admin/discord/connect', { url: HOOK })).status, 200);
+  assert.match(posts.at(-1).content, /VIGIE est branché/);
+  assert.equal(posts.length, before + 1);
+  const shop = (await call('POST', '/api/admin/stores', { name: 'Boutique en ligne (fixture)', scope: 'online' })).data;
+  await call('POST', '/api/admin/signals', { store_id: shop.id, product_name: 'Display Pokémon 30th Celebration', alert_type: 'SORTIE', source: { kind: 'official_verified', label: 'Annonce (fixture)', url: 'https://shop.example/a' } });
+  assert.match(posts.at(-1).content, /EN LIGNE[\s\S]*Display Pokémon 30th Celebration/, 'alerte en ligne livrée dans le salon unique');
+  const o = (await call('GET', '/api/admin/overview')).data;
+  assert.equal(o.channels[0].configured, true);
+  assert.ok(o.sourcesSummary);
+  await call('POST', '/api/admin/discord', { channel: '🗺️-bas-rhin-67', url: '' });
+});
+
 test('webhook invalide refusé, salon inconnu refusé', async () => {
   assert.equal((await call('POST', '/api/admin/discord', { channel: '🗺️-bas-rhin-67', url: 'https://evil.example/x' })).status, 400);
   assert.equal((await call('POST', '/api/admin/discord', { channel: '#nimporte', url: HOOK })).status, 400);

@@ -110,7 +110,12 @@ export function createEngine({ repo, env = process.env, baseUrl = env.PUBLIC_BAS
   }
 
   function channelsFor(signal) {
-    if (signal.scope === 'online') return [zonesCfg.onlineChannel];
+    if (signal.scope === 'online') {
+      const e = channelEnv();
+      const hasOnline = !!e[channelEnvName(zonesCfg.onlineChannel)];
+      const hasMain = !!e[channelEnvName(zonesCfg.department.channel)];
+      return [!hasOnline && hasMain ? zonesCfg.department.channel : zonesCfg.onlineChannel];
+    }
     const store = repo.store(signal.store_id);
     const list = [zonesCfg.department.channel];
     if (store?.insee) {
