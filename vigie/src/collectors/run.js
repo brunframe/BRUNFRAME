@@ -1,6 +1,6 @@
 // Exécution des sources surveillées : page produit (JSON-LD), flux RSS/Atom, page publique (mention d'un événement).
 import { politeFetch, BlockedError } from './http.js';
-import { extractProducts, parseFeed, visibleText } from './parse.js';
+import { extractProducts, parseFeed, mainText, pageTitle } from './parse.js';
 import { matchEvent, classifyProduct, inferAlertType, normalize, CATEGORY_LABELS } from '../text.js';
 import { createHash } from 'node:crypto';
 
@@ -70,7 +70,8 @@ export async function runSource(source, { repo, engine, fetchImpl, skipGuards = 
     }
 
     if (source.kind === 'page') {
-      const text = visibleText(page.body);
+      const text = mainText(page.body);
+      const title = pageTitle(page.body);
       const chunks = text.split(/(?<=[.!?])\s+|\s{2,}|\s[|•·]\s/).flatMap((c) => (c.length > 400 ? c.match(/.{1,400}(\s|$)/g) : [c]));
       const seen = new Set(source.seen);
       for (const chunk of chunks) {
@@ -79,11 +80,16 @@ export async function runSource(source, { repo, engine, fetchImpl, skipGuards = 
         const h = createHash('sha1').update(normalize(chunk)).digest('hex').slice(0, 16);
         if (seen.has(h)) continue;
         seen.add(h);
+        const type = inferAlertType(chunk);
+        // Page d'un magasin : uniquement une annonce (arrivage, sortie, réassort, rupture), jamais une simple mention.
+        if (source.store_id && type === 'INFORMATION' && source.scope !== 'online' && !/annonce|actualit|news|blog/i.test(page.url)) continue;
+        if (chunk.trim().length < 40) continue; // fragments de menu
         const { category } = classifyProduct(chunk);
+        const titled = matchEvent(title, events) && title.length <= 140 ? title : null;
         created.push(await engine.recordSignal({
           store_id: source.store_id, scope: source.scope, event_slug: ev.slug,
-          product_name: category !== 'autre' ? `${CATEGORY_LABELS[category]} ${ev.name}` : `${ev.name} (mention)`,
-          alert_type: inferAlertType(chunk), source_id: source.id, notes: `Extrait : « ${chunk.trim().slice(0, 280)} »`,
+          product_name: category !== 'autre' ? `${CATEGORY_LABELS[category]} ${ev.name}` : titled || `${ev.name} — annonce`,
+          alert_type: type, source_id: source.id, notes: `Extrait : « ${chunk.trim().slice(0, 280)} »`,
           source: { kind: source.source_kind, label, url: page.url },
         }));
       }

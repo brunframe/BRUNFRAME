@@ -45,7 +45,7 @@ export function matchEvent(text, events, { includeInactive = false } = {}) {
 
 /** Types de produits, dans l'ordre de priorité (ETB avant coffret, display/bundle avant booster). */
 export const CATEGORIES = [
-  ['etb', 'ETB', ['etb', 'elite trainer box', 'coffret dresseur d elite', 'coffret dresseur elite']],
+  ['etb', 'ETB', ['etb', 'elite trainer box', 'coffret dresseur d elite', 'coffret dresseur elite', 'boite d entrainement elite']],
   ['display', 'Display', ['display', 'booster box', 'boite de 36 boosters', '36 boosters', '18 boosters']],
   ['bundle', 'Bundle', ['bundle', 'lot de 6 boosters', 'pack de 6 boosters']],
   ['promo', 'Carte promo', ['carte promo', 'cartes promo', 'carte promotionnelle', 'cartes promotionnelles', 'promo card']],

@@ -13,6 +13,8 @@ import { matchEvent, classifyProduct, inferAlertType, CATEGORY_LABELS, slugify }
 import { isDiscordWebhook, channelEnvName } from './notify/discord.js';
 import { runDue, runSource, SOURCE_TYPES } from './collectors/run.js';
 import { fetchStoresFromOSM } from './osm.js';
+import { politeFetch } from './collectors/http.js';
+import { inspectHtml } from './collectors/parse.js';
 
 import { ROOT, readJson } from './paths.js';
 
@@ -277,6 +279,12 @@ export function createApp({ repo = openDb(), env = process.env, fetchImpl, hooks
     if (!SOURCE_KINDS[body.source_kind]) throw httpError(400, 'Nature de source invalide.');
     if (!/^https?:\/\//.test(body.url || '')) throw httpError(400, 'URL invalide.');
     return repo.saveSource({ ...body, id: body.id || undefined });
+  });
+  on('POST', '/api/admin/sources/:id/inspect', async ({ req, params }) => {
+    requireAdmin(req);
+    const s = repo.source(params.id); if (!s) throw httpError(404, 'Source introuvable.');
+    try { const page = await politeFetch(s.url, { fetchImpl }); return { status: page.status, url: page.url, ...inspectHtml(page.body) }; }
+    catch (e) { return { error: e.message }; }
   });
   on('POST', '/api/admin/sources/:id/run', async ({ req, params }) => {
     requireAdmin(req);

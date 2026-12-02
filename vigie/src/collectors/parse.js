@@ -6,12 +6,30 @@ const AVAIL = {
   preorder: 'preorder', presale: 'preorder', backorder: 'backorder',
 };
 
+/** Valeur d'attribut entre guillemets doubles OU simples (une apostrophe peut figurer dans la valeur : « d'Élite »). */
+const attr = (tag, name) => { const m = tag.match(new RegExp(`\\b${name}=(?:"([^"]*)"|'([^']*)')`, 'i')); return m ? (m[1] ?? m[2]) : undefined; };
+
 function decodeEntities(s) {
   return String(s ?? '')
     .replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, '$1')
     .replace(/&#(\d+);/g, (_, n) => String.fromCodePoint(Number(n)))
     .replace(/&#x([0-9a-f]+);/gi, (_, n) => String.fromCodePoint(parseInt(n, 16)))
     .replace(/&nbsp;/g, ' ').replace(/&quot;/g, '"').replace(/&apos;|&#39;/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&');
+}
+
+/** Texte du contenu principal : sans menus, en-têtes, pieds de page ni formulaires (évite les faux positifs de navigation). */
+export function mainText(html) {
+  let h = String(html).replace(/<(nav|header|footer|aside|menu|form|noscript|svg|select)\b[\s\S]*?<\/\1>/gi, ' ');
+  const main = h.match(/<main\b[\s\S]*?<\/main>/i)?.[0] || h.match(/<article\b[\s\S]*?<\/article>/i)?.[0];
+  if (main && visibleText(main).length > 200) h = main;
+  return visibleText(h);
+}
+
+export function pageTitle(html) {
+  const ogTag = String(html).match(/<meta[^>]+property=["']og:title["'][^>]*>/i)?.[0];
+  const og = ogTag && attr(ogTag, 'content');
+  const t = og || String(html).match(/<title[^>]*>([\s\S]*?)<\/title>/i)?.[1] || '';
+  return decodeEntities(t).replace(/\s+/g, ' ').trim();
 }
 
 export function visibleText(html) {
@@ -51,8 +69,9 @@ export function extractProducts(html) {
       out.push({ name: decodeEntities(n.name || ''), sku: n.sku || n.gtin13 || n.gtin || null, availability: state, price, url: n.url || null });
     }
   }
+  if (!out.length) out.push(...microdataProducts(html));
   if (!out.length) {
-    const meta = (p) => String(html).match(new RegExp(`<meta[^>]+(?:property|name)=["']${p}["'][^>]+content=["']([^"']*)["']`, 'i'))?.[1];
+    const meta = (p) => { const t = String(html).match(new RegExp(`<meta[^>]+(?:property|name)=["']${p}["'][^>]*>`, 'i'))?.[0]; return t ? attr(t, 'content') : undefined; };
     const av = meta('product:availability') || meta('og:availability');
     const title = meta('og:title');
     if (av && title) {
@@ -61,6 +80,47 @@ export function extractProducts(html) {
     }
   }
   return out;
+}
+
+
+/** Microdonnées schema.org (itemprop) et disponibilité publiée dans le JSON de la page (« availability »). */
+function microdataProducts(html) {
+  const h = String(html);
+  const states = [];
+  for (const m of h.matchAll(/<[^>]+itemprop=["']availability["'][^>]*>/gi)) {
+    const v = attr(m[0], 'href') || attr(m[0], 'content') || '';
+    const k = AVAIL[v.split('/').pop().toLowerCase()];
+    if (k) states.push(k);
+  }
+  if (!states.length) {
+    for (const m of h.matchAll(/["']availability["']\s*:\s*["'](?:https?:\/\/schema\.org\/)?([A-Za-z]+)["']/g)) {
+      const k = AVAIL[m[1].toLowerCase()];
+      if (k) states.push(k);
+      if (states.length >= 20) break;
+    }
+  }
+  if (!states.length) return [];
+  const state = states.includes('in_stock') ? 'in_stock' : states.includes('preorder') ? 'preorder' : states.includes('backorder') ? 'backorder' : states[0];
+  const nameTag = h.match(/<[^>]+itemprop=["']name["'][^>]*>/i)?.[0];
+  const name = (nameTag && attr(nameTag, 'content')) || pageTitle(h);
+  const priceTag = h.match(/<[^>]+itemprop=["']price["'][^>]*>/i)?.[0];
+  const currency = h.match(/<[^>]+itemprop=["']priceCurrency["'][^>]*>/i)?.[0];
+  const price = priceTag ? `${attr(priceTag, 'content') || ''} ${currency ? attr(currency, 'content') || '' : ''}`.trim() || null : null;
+  return [{ name: decodeEntities(name), sku: null, availability: state, price, url: null, via: 'microdata' }];
+}
+
+/** Diagnostic d'une page (admin) : ce que VIGIE y trouve, sans rien enregistrer. */
+export function inspectHtml(html) {
+  const h = String(html);
+  return {
+    bytes: h.length,
+    title: pageTitle(h).slice(0, 160),
+    jsonLdBlocks: (h.match(/application\/ld\+json/gi) || []).length,
+    products: extractProducts(h).slice(0, 3),
+    itempropAvailability: [...h.matchAll(/<[^>]+itemprop=["']availability["'][^>]*>/gi)].slice(0, 3).map((m) => m[0].slice(0, 160)),
+    availabilityInJson: [...h.matchAll(/["']availability["']\s*:\s*["'][^"']{0,60}["']/g)].slice(0, 3).map((m) => m[0]),
+    textSample: mainText(h).slice(0, 400),
+  };
 }
 
 /** Items d'un flux RSS 2.0 ou Atom. */

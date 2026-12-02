@@ -7,9 +7,29 @@
       "label": "POKÉMON 30TH ANNIVERSARY",
       "emoji": "🎉",
       "active": true,
-      "aliases": ["Pokémon 30 ans", "Pokémon 30th Anniversary", "Pokémon 30e anniversaire", "Pokémon 30th", "30 ans de Pokémon", "30e anniversaire de Pokémon"],
-      "patterns": ["\\b30 ?(e|eme|ieme|th)? (anniversaire|anniversary)\\b", "\\b30 ans\\b", "\\b30th\\b", "\\b30eme\\b"],
-      "requireAll": ["\\bpokemon\\b"]
+      "aliases": [
+        "Pokémon 30 ans",
+        "Pokémon 30th Anniversary",
+        "Pokémon 30e anniversaire",
+        "Pokémon 30th",
+        "Pokémon 30th Celebration",
+        "Pokémon 30e Célébration",
+        "30 ans de Pokémon",
+        "30e anniversaire de Pokémon",
+        "Pokémon 30A"
+      ],
+      "patterns": [
+        "\\b30 ?(e|eme|ieme|th)? (anniversaire|anniversary|celebration)\\b",
+        "\\b30 ans\\b",
+        "\\b30th\\b",
+        "\\b30eme\\b",
+        "\\b30a\\b",
+        "\\bme ?0?5 5\\b"
+      ],
+      "requireAll": [
+        "\\bpokemon\\b"
+      ],
+      "note": "Extension « 30e Anniversaire » / « 30th Celebration » (code ME05.5), sortie mondiale le 16/09/2026."
     },
     {
       "slug": "regne-delta",
@@ -17,7 +37,9 @@
       "label": "RÈGNE DELTA",
       "emoji": "🧬",
       "active": false,
-      "aliases": ["Règne Delta"],
+      "aliases": [
+        "Règne Delta"
+      ],
       "patterns": [],
       "requireAll": [],
       "note": "[à fournir] nom anglais et code d'extension"
@@ -28,9 +50,14 @@
       "label": "MÉGA-ÉVOLUTION",
       "emoji": "💠",
       "active": false,
-      "aliases": ["Méga-Évolution", "Mega Evolution"],
+      "aliases": [
+        "Méga-Évolution",
+        "Mega Evolution"
+      ],
       "patterns": [],
-      "requireAll": ["\\bpokemon\\b"]
+      "requireAll": [
+        "\\bpokemon\\b"
+      ]
     },
     {
       "slug": "evolutions-prismatiques",
@@ -38,7 +65,10 @@
       "label": "ÉVOLUTIONS PRISMATIQUES",
       "emoji": "🌈",
       "active": false,
-      "aliases": ["Évolutions Prismatiques", "Prismatic Evolutions"],
+      "aliases": [
+        "Évolutions Prismatiques",
+        "Prismatic Evolutions"
+      ],
       "patterns": [],
       "requireAll": []
     },
@@ -48,7 +78,10 @@
       "label": "DESTINÉES DE PALDEA",
       "emoji": "✨",
       "active": false,
-      "aliases": ["Destinées de Paldea", "Paldean Fates"],
+      "aliases": [
+        "Destinées de Paldea",
+        "Paldean Fates"
+      ],
       "patterns": [],
       "requireAll": []
     }

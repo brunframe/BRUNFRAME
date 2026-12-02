@@ -199,10 +199,14 @@ function makeRepo(db) {
     source(id) { return repo.sources().find((s) => s.id === Number(id)); },
     saveSource(s) {
       const p = { kind: s.kind, url: s.url, label: s.label ?? null, store_id: s.store_id ?? null, event_slug: s.event_slug || null,
-        source_kind: s.source_kind, scope: s.store_id ? 'physical' : (s.scope || 'online'),
+        source_kind: s.source_kind, scope: s.store_id ? (repo.store(s.store_id)?.scope || 'physical') : (s.scope || 'online'),
         interval_min: Math.max(5, Number(s.interval_min) || 30), active: s.active === false ? 0 : 1 };
-      if (s.id) { q(`UPDATE sources SET kind=:kind,url=:url,label=:label,store_id=:store_id,event_slug=:event_slug,source_kind=:source_kind,
-        scope=:scope,interval_min=:interval_min,active=:active WHERE id=:id`).run({ ...p, id: s.id }); return repo.source(s.id); }
+      if (s.id) {
+        q(`UPDATE sources SET kind=:kind,url=:url,label=:label,store_id=:store_id,event_slug=:event_slug,source_kind=:source_kind,
+          scope=:scope,interval_min=:interval_min,active=:active WHERE id=:id`).run({ ...p, id: s.id });
+        if (s.reset) q("UPDATE sources SET seen='[]', last_state=NULL WHERE id=?").run(s.id);
+        return repo.source(s.id);
+      }
       const r = q(`INSERT INTO sources (kind,url,label,store_id,event_slug,source_kind,scope,interval_min,active,created_at)
         VALUES (:kind,:url,:label,:store_id,:event_slug,:source_kind,:scope,:interval_min,:active,:t)`).run({ ...p, t: now() });
       return repo.source(Number(r.lastInsertRowid));

@@ -64,6 +64,10 @@ document.addEventListener('click', async (e) => {
     } else if (b.dataset.act === 'run-source') {
       b.disabled = true; const r = await api(`/api/admin/sources/${id}/run`, { method: 'POST' });
       toast(r.error ? `Erreur : ${r.error}` : `${r.created.length} signal(s) créé(s)`); loadSources(); return;
+    } else if (b.dataset.act === 'inspect-source') {
+      b.disabled = true; const r = await api(`/api/admin/sources/${id}/inspect`, { method: 'POST' }); b.disabled = false;
+      alert(r.error ? `Erreur : ${r.error}` : `HTTP ${r.status} · ${r.bytes} octets\nTitre : ${r.title}\nJSON-LD : ${r.jsonLdBlocks} bloc(s)\nProduit lu : ${r.products.length ? r.products.map((p) => `${p.name} → ${p.availability || 'disponibilité non publiée'}${p.price ? ` (${p.price})` : ''}`).join(' | ') : 'aucun'}\n\nTexte principal : ${r.textSample}`);
+      return;
     } else if (b.dataset.act === 'toggle-source') {
       const s = (await api('/api/admin/sources')).find((x) => x.id === Number(id));
       await api('/api/admin/sources', { method: 'POST', body: { ...s, active: !s.active } }); loadSources(); return;
@@ -195,7 +199,7 @@ async function loadSources() {
   $('#source-table').innerHTML = list.map((s) => `<tr><td><a href="${esc(s.url)}" target="_blank" rel="noopener">${esc(s.label || s.url)}</a><br><span class="muted small">${esc(storeName(s.store_id))} · ${esc(META.sourceKinds[s.source_kind]?.label || '')}</span></td>
     <td>${esc(META.sourceTypes[s.kind] || s.kind)}<br><span class="muted small">toutes les ${s.interval_min} min</span></td><td class="small">${fmt(s.last_checked)}</td>
     <td class="small">${s.active ? '' : '⏸️ '}${esc(s.last_status || '—')}</td>
-    <td><button class="btn sm" data-act="run-source" data-id="${s.id}">Lancer</button> <button class="btn sm" data-act="toggle-source" data-id="${s.id}">${s.active ? 'Pause' : 'Activer'}</button></td></tr>`).join('') || '<tr><td colspan="5" class="muted">Aucune source.</td></tr>';
+    <td><button class="btn sm" data-act="run-source" data-id="${s.id}">Lancer</button> <button class="btn sm" data-act="inspect-source" data-id="${s.id}">Diagnostic</button> <button class="btn sm" data-act="toggle-source" data-id="${s.id}">${s.active ? 'Pause' : 'Activer'}</button></td></tr>`).join('') || '<tr><td colspan="5" class="muted">Aucune source.</td></tr>';
 }
 $('#source-form').onsubmit = async (e) => {
   e.preventDefault(); const f = Object.fromEntries(new FormData(e.target));

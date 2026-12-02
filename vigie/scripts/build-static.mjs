@@ -33,15 +33,18 @@ cpSync(join(ROOT, 'node_modules/leaflet/dist'), join(DIST, 'vendor/leaflet'), { 
 writeFileSync(join(DIST, 'config.js'), DEMO
   ? "// Démo statique (sans serveur).\nwindow.VIGIE_CONFIG = { mode: 'demo' };\n"
   : "// Application hébergée sur Netlify : API en fonctions, actualisation automatique toutes les 30 s.\nwindow.VIGIE_CONFIG = { mode: 'live', realtime: 'poll' };\n");
-writeFileSync(join(DIST, 'robots.txt'), 'User-agent: *\nDisallow: /\n');
+const SITE = process.env.PUBLIC_BASE_URL || process.env.URL || 'https://vigie-alertes-67.netlify.app';
+// Démo : non indexée. Application : indexable, sauf l'admin et l'API.
+writeFileSync(join(DIST, 'robots.txt'), DEMO ? 'User-agent: *\nDisallow: /\n' : `User-agent: *\nDisallow: /admin\nDisallow: /api/\nDisallow: /internal/\nSitemap: ${SITE}/sitemap.xml\n`);
+if (!DEMO) writeFileSync(join(DIST, 'sitemap.xml'), `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"><url><loc>${SITE}/</loc><changefreq>hourly</changefreq></url></urlset>\n`);
 writeFileSync(join(DIST, '_headers'), `/*
-  X-Robots-Tag: noindex, nofollow
-  X-Content-Type-Options: nosniff
+${DEMO ? '  X-Robots-Tag: noindex, nofollow\n' : ''}  X-Content-Type-Options: nosniff
   X-Frame-Options: DENY
   Referrer-Policy: strict-origin-when-cross-origin
   Permissions-Policy: camera=(), microphone=(), geolocation=(self)
   Content-Security-Policy: default-src 'self'; img-src 'self' data: https://tile.openstreetmap.org https://*.tile.openstreetmap.org; style-src 'self' 'unsafe-inline'; script-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'
-/admin
+/admin*
+  X-Robots-Tag: noindex, nofollow
   Cache-Control: no-store
 /fonts/*
   Cache-Control: public, max-age=31536000, immutable
