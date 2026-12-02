@@ -64,6 +64,12 @@ document.addEventListener('click', async (e) => {
     } else if (b.dataset.act === 'run-source') {
       b.disabled = true; const r = await api(`/api/admin/sources/${id}/run`, { method: 'POST' });
       toast(r.error ? `Erreur : ${r.error}` : `${r.created.length} signal(s) créé(s)`); loadSources(); return;
+    } else if (b.dataset.act === 'save-hook') {
+      const input = document.querySelector(`[data-hook="${CSS.escape(id)}"]`);
+      await api('/api/admin/discord', { method: 'POST', body: { channel: id, url: input.value.trim() } });
+      toast(input.value.trim() ? 'Webhook enregistré.' : 'Webhook retiré.'); loadDiscord(); return;
+    } else if (b.dataset.act === 'test-hook') {
+      await api('/api/admin/discord/test', { method: 'POST', body: { channel: id } }); toast('Message de test envoyé sur Discord ✓'); return;
     } else if (b.dataset.act === 'inspect-source') {
       b.disabled = true; const r = await api(`/api/admin/sources/${id}/inspect`, { method: 'POST' }); b.disabled = false;
       alert(r.error ? `Erreur : ${r.error}` : `HTTP ${r.status} · ${r.bytes} octets\nTitre : ${r.title}\nJSON-LD : ${r.jsonLdBlocks} bloc(s)\nProduit lu : ${r.products.length ? r.products.map((p) => `${p.name} → ${p.availability || 'disponibilité non publiée'}${p.price ? ` (${p.price})` : ''}`).join(' | ') : 'aucun'}\n\nTexte principal : ${r.textSample}`);
@@ -208,7 +214,11 @@ $('#source-form').onsubmit = async (e) => {
 
 async function loadDiscord() {
   const o = await api('/api/admin/overview');
-  $('#discord-table').innerHTML = o.channels.map((c) => `<tr><td>${esc(c.channel)}</td><td class="mono small">${esc(c.env)}</td><td>${c.configured ? '🟢 webhook configuré' : '⚪ mode test (outbox)'}</td></tr>`).join('');
+  $('#discord-table').innerHTML = o.channels.map((c) => `<tr><td><strong>${esc(c.channel)}</strong></td>
+    <td class="small">${c.configured ? `🟢 configuré <span class="muted">(${esc(c.via)})</span>` : '⚪ non configuré'}</td>
+    <td><div class="row"><input type="password" data-hook="${esc(c.channel)}" placeholder="${c.configured ? '•••• (enregistré)' : 'https://discord.com/api/webhooks/…'}" autocomplete="off" style="min-width:220px;flex:1">
+      <button class="btn sm" data-act="save-hook" data-id="${esc(c.channel)}">Enregistrer</button>
+      ${c.configured ? `<button class="btn sm" data-act="test-hook" data-id="${esc(c.channel)}">Tester</button>` : ''}</div></td></tr>`).join('');
   $('#watch-status').textContent = o.lastWatch ? `Dernière veille automatique : ${fmt(o.lastWatch.at)} — ${o.lastWatch.sources} source(s), ${o.lastWatch.signals} signal(s).` : 'Veille automatique : pas encore exécutée.';
   $('#thresholds').innerHTML = `Publication automatique à partir de : <strong>${esc(META.reliability[o.thresholds.autoPublish].label)}</strong> · Envoi dans les salons à partir de : <strong>${esc(META.reliability[o.thresholds.channel].label)}</strong> · Surveillance automatique : ${o.watchers ? 'active' : 'désactivée'}.`;
 }

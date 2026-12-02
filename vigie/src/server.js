@@ -10,7 +10,7 @@ import { matchSubscription, subscriptionCenter } from './matcher.js';
 import { storeStatus, ALERT_TYPES, RELIABILITY, STORE_STATUS, RADII_KM, SOURCE_KINDS, RELIABILITY_ORDER } from './model.js';
 import { haversineKm, storePoint, roundKm } from './geo.js';
 import { matchEvent, classifyProduct, inferAlertType, CATEGORY_LABELS, slugify } from './text.js';
-import { isDiscordWebhook, channelEnvName } from './notify/discord.js';
+import { isDiscordWebhook, channelEnvName, deliverToChannel } from './notify/discord.js';
 import { runDue, runSource, SOURCE_TYPES } from './collectors/run.js';
 import { fetchStoresFromOSM } from './osm.js';
 import { politeFetch } from './collectors/http.js';
@@ -205,7 +205,8 @@ export function createApp({ repo = openDb(), env = process.env, fetchImpl, hooks
       counts: { stores: repo.stores({ includeInactive: true }).length, communes: repo.communes().length, communesWithCoords: repo.communes().filter((c) => c.lat != null).length,
         signals: repo.signals({ status: null, limit: 100000 }).length, subscriptions: repo.subscriptions().length },
       pending: repo.signals({ status: 'pending', limit: 100 }),
-      channels: channels.map((c) => ({ channel: c, env: channelEnvName(c), configured: !!env[channelEnvName(c)] })),
+      channels: channels.map((c) => { const fromEnv = !!env[channelEnvName(c)]; const fromAdmin = !!repo.getSetting('discord_webhooks', {})[c];
+        return { channel: c, env: channelEnvName(c), configured: fromEnv || fromAdmin, via: fromEnv ? 'variable Netlify' : fromAdmin ? 'admin' : null }; }),
       thresholds: { autoPublish: env.AUTO_PUBLISH_MIN_RELIABILITY || 'A_SURVEILLER', channel: env.CHANNEL_MIN_RELIABILITY || 'A_SURVEILLER' },
       watchers: env.WATCHERS !== 'off' || !!hooks.triggerImport,
       osmImport: repo.getSetting('osm_import'), lastWatch: repo.getSetting('last_watch'),
@@ -247,6 +248,27 @@ export function createApp({ repo = openDb(), env = process.env, fetchImpl, hooks
     repo.setSetting('osm_import', res);
     return res;
   });
+  // Discord : webhook d'un salon saisi dans l'admin (jamais renvoyé au navigateur), test d'envoi réel.
+  const knownChannels = () => [zonesCfg.department.channel, zonesCfg.onlineChannel, ...repo.zones().map((z) => z.channel)];
+  on('POST', '/api/admin/discord', ({ req, body }) => {
+    requireAdmin(req);
+    if (!knownChannels().includes(body.channel)) throw httpError(400, 'Salon inconnu.');
+    const url = String(body.url || '').trim();
+    if (url && !isDiscordWebhook(url)) throw httpError(400, 'Adresse invalide : copiez l’URL du webhook Discord (https://discord.com/api/webhooks/…).');
+    const hooks = repo.getSetting('discord_webhooks', {});
+    if (url) hooks[body.channel] = url; else delete hooks[body.channel];
+    repo.setSetting('discord_webhooks', hooks);
+    return { ok: true, channel: body.channel, configured: !!url };
+  });
+  on('POST', '/api/admin/discord/test', async ({ req, body }) => {
+    requireAdmin(req);
+    if (!knownChannels().includes(body.channel)) throw httpError(400, 'Salon inconnu.');
+    const all = engine.channelEnv();
+    if (!all[channelEnvName(body.channel)]) throw httpError(400, 'Aucun webhook pour ce salon.');
+    const r = await deliverToChannel(body.channel, `✅ VIGIE est connecté à ${body.channel}.\nLes alertes Pokémon arriveront ici (source, date et fiabilité indiquées).`, { env: all, fetchImpl });
+    if (!r.ok) throw httpError(502, `Discord a refusé l’envoi (${r.error}).`);
+    return { ok: true };
+  });
   on('GET', '/api/admin/stores', ({ req }) => { requireAdmin(req); return repo.stores({ includeInactive: true, scope: null }); });
   on('POST', '/api/admin/stores', ({ req, body }) => { requireAdmin(req); if (!body.name) throw httpError(400, 'Nom requis.'); return repo.saveStore({ ...body, id: undefined }); });
   on('PUT', '/api/admin/stores/:id', ({ req, params, body }) => {
@@ -279,6 +301,12 @@ export function createApp({ repo = openDb(), env = process.env, fetchImpl, hooks
     if (!SOURCE_KINDS[body.source_kind]) throw httpError(400, 'Nature de source invalide.');
     if (!/^https?:\/\//.test(body.url || '')) throw httpError(400, 'URL invalide.');
     return repo.saveSource({ ...body, id: body.id || undefined });
+  });
+  on('POST', '/api/admin/inspect', async ({ req, body }) => {
+    requireAdmin(req);
+    if (!/^https?:\/\//.test(body.url || '')) throw httpError(400, 'URL invalide.');
+    try { const page = await politeFetch(body.url, { fetchImpl }); return { status: page.status, url: page.url, ...inspectHtml(page.body) }; }
+    catch (e) { return { error: e.message }; }
   });
   on('POST', '/api/admin/sources/:id/inspect', async ({ req, params }) => {
     requireAdmin(req);

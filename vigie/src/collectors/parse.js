@@ -25,6 +25,13 @@ export function mainText(html) {
   return visibleText(h);
 }
 
+/** « Produit X pas cher - Enseigne.fr » → « Produit X » (segment le plus long, sans mention commerciale). */
+export function cleanTitle(t) {
+  const parts = String(t || '').split(/\s+[|–—-]\s+/).map((x) => x.trim()).filter(Boolean);
+  const best = parts.sort((a, b) => b.length - a.length)[0] || '';
+  return best.replace(/\s+(pas cher|au meilleur prix|en promo)$/i, '').trim();
+}
+
 export function pageTitle(html) {
   const ogTag = String(html).match(/<meta[^>]+property=["']og:title["'][^>]*>/i)?.[0];
   const og = ogTag && attr(ogTag, 'content');
@@ -101,8 +108,11 @@ function microdataProducts(html) {
   }
   if (!states.length) return [];
   const state = states.includes('in_stock') ? 'in_stock' : states.includes('preorder') ? 'preorder' : states.includes('backorder') ? 'backorder' : states[0];
-  const nameTag = h.match(/<[^>]+itemprop=["']name["'][^>]*>/i)?.[0];
-  const name = (nameTag && attr(nameTag, 'content')) || pageTitle(h);
+  // Nom : titre de la page, sinon itemprop « name » hors menus et fil d'Ariane, sinon <h1>.
+  const body = h.replace(/<(nav|header|footer)\b[\s\S]*?<\/\1>/gi, ' ').replace(/<(ol|ul|div)[^>]+BreadcrumbList[\s\S]*?<\/\1>/gi, ' ');
+  const nameTag = body.match(/<[^>]+itemprop=["']name["'][^>]*>/i)?.[0];
+  const h1 = body.match(/<h1\b[^>]*>([\s\S]*?)<\/h1>/i)?.[1];
+  const name = cleanTitle(pageTitle(h)) || (nameTag && attr(nameTag, 'content')) || (h1 && visibleText(h1)) || '';
   const priceTag = h.match(/<[^>]+itemprop=["']price["'][^>]*>/i)?.[0];
   const currency = h.match(/<[^>]+itemprop=["']priceCurrency["'][^>]*>/i)?.[0];
   const price = priceTag ? `${attr(priceTag, 'content') || ''} ${currency ? attr(currency, 'content') || '' : ''}`.trim() || null : null;
@@ -119,6 +129,7 @@ export function inspectHtml(html) {
     products: extractProducts(h).slice(0, 3),
     itempropAvailability: [...h.matchAll(/<[^>]+itemprop=["']availability["'][^>]*>/gi)].slice(0, 3).map((m) => m[0].slice(0, 160)),
     availabilityInJson: [...h.matchAll(/["']availability["']\s*:\s*["'][^"']{0,60}["']/g)].slice(0, 3).map((m) => m[0]),
+    feeds: [...h.matchAll(/<link[^>]+type=["']application\/(?:rss|atom)\+xml["'][^>]*>/gi)].map((m) => attr(m[0], 'href')).filter(Boolean).slice(0, 5),
     textSample: mainText(h).slice(0, 400),
   };
 }

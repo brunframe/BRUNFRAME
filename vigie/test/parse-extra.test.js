@@ -26,6 +26,19 @@ test('menus, en-têtes et pieds de page ignorés (faux positifs de navigation)',
   assert.match(t, /Bienvenue/);
 });
 
+test('nom produit : titre nettoyé plutôt que le fil d’Ariane', () => {
+  const html = `<title>Pokemon Boîte d'entraînement Elite 30e anniversaire pas cher - Auchan.fr</title>
+    <nav><span itemprop="name" content="Accueil">Accueil</span></nav><link itemprop="availability" href="https://schema.org/InStock">`;
+  const [p] = extractProducts(html);
+  assert.equal(p.name, "Pokemon Boîte d'entraînement Elite 30e anniversaire");
+  assert.equal(p.availability, 'in_stock');
+});
+
+test('flux RSS déclarés par une page', () => {
+  const d = inspectHtml('<link rel="alternate" type="application/rss+xml" title="Flux" href="https://exemple.org/feed/">');
+  assert.deepEqual(d.feeds, ['https://exemple.org/feed/']);
+});
+
 test('titre de page et diagnostic', () => {
   const html = '<meta property="og:title" content="Pokémon fête ses 30 ans : rendez-vous exclusif (FIXTURE)"><script type="application/ld+json">{"@type":"Product","name":"X","offers":{"availability":"InStock"}}</script>';
   assert.match(pageTitle(html), /fête ses 30 ans/);

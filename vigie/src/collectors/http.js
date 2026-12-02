@@ -69,7 +69,7 @@ async function robotsAllows(u, fetchImpl) {
   return robotsCache.get(key).allow(u.pathname + u.search);
 }
 
-const ANTI_BOT = /captcha|cf-challenge|challenge-platform|datadome|px-captcha|access denied|are you a robot|perimeterx/i;
+const ANTI_BOT = /captcha|cf-challenge|challenge-platform|datadome|px-captcha|access denied|are you a robot|perimeterx|pardon our interruption|think you were a bot|incapsula|just a moment\.\.\.|attention required|enable javascript and cookies/i;
 
 export async function politeFetch(url, { fetchImpl = fetch, accept = 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8', skipGuards = false } = {}) {
   const u = skipGuards ? new URL(url) : await assertPublicUrl(url);
@@ -92,6 +92,7 @@ export async function politeFetch(url, { fetchImpl = fetch, accept = 'text/html,
   }
   if (!res.ok) throw new Error(`HTTP ${res.status}`);
   if (ANTI_BOT.test(body.slice(0, 5000)) && !/<script[^>]+ld\+json/i.test(body)) throw new BlockedError('Protection anti-robot détectée : source suspendue.');
+  if (body.length < 1500 && /<script/i.test(body) && !/ld\+json|itemprop/i.test(body) && !/<(p|h1|article|main)\b/i.test(body)) throw new BlockedError('Page vide sans JavaScript (contenu chargé par script ou défi anti-robot) : source suspendue.');
   return { url: String(current), status: res.status, body, contentType: res.headers.get('content-type') || '' };
 }
 

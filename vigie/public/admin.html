@@ -137,8 +137,8 @@
 
     <section class="view" id="view-discord" hidden>
       <div class="card"><h2>Salons Discord</h2>
-        <p class="muted small">Chaque salon reçoit les alertes via un webhook défini dans <code>.env</code> (jamais exposé au navigateur). Sans webhook : les messages sont écrits dans <code>var/outbox.jsonl</code> (mode test). <code>npm run discord:setup</code> crée les salons et webhooks si un bot est configuré.</p>
-        <div class="table-wrap"><table><thead><tr><th>Salon</th><th>Variable</th><th>État</th></tr></thead><tbody id="discord-table"></tbody></table></div>
+        <p class="muted small">Dans Discord : paramètres du salon → <strong>Intégrations</strong> → <strong>Webhooks</strong> → Nouveau webhook → <strong>Copier l’URL</strong>, puis collez-la ici. L’adresse reste côté serveur (jamais renvoyée au navigateur). Sans webhook, rien n’est envoyé.</p>
+        <div class="table-wrap"><table><thead><tr><th>Salon</th><th>État</th><th>Webhook</th></tr></thead><tbody id="discord-table"></tbody></table></div>
         <p class="small" id="thresholds"></p>
         <p class="small muted" id="watch-status"></p></div>
     </section>

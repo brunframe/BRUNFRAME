@@ -4,7 +4,7 @@ import { assessReliability, coherentType, stockStatusFor, rankOf, ALERT_TYPES, S
 import { matchEvent, classifyProduct } from './text.js';
 import { zoneForCommune } from './geo.js';
 import { matchSubscription } from './matcher.js';
-import { formatAlert, deliverToChannel, sendWebhook, isDiscordWebhook } from './notify/discord.js';
+import { formatAlert, deliverToChannel, sendWebhook, isDiscordWebhook, channelEnvName } from './notify/discord.js';
 import { readJson } from './paths.js';
 
 const zonesCfg = readJson('config/zones.json');
@@ -14,6 +14,12 @@ export function createEngine({ repo, env = process.env, baseUrl = env.PUBLIC_BAS
   bus.setMaxListeners(1000);
   const autoPublishMin = env.AUTO_PUBLISH_MIN_RELIABILITY || 'A_SURVEILLER';
   const channelMin = env.CHANNEL_MIN_RELIABILITY || 'A_SURVEILLER';
+
+  /** Variables d'environnement + webhooks enregistrés dans l'admin (les variables Netlify restent prioritaires). */
+  function channelEnv() {
+    const saved = repo.getSetting('discord_webhooks', {});
+    return { ...Object.fromEntries(Object.entries(saved).map(([ch, url]) => [channelEnvName(ch), url])), ...env };
+  }
 
   function eventFor(slug) { return repo.events().find((e) => e.slug === slug) || null; }
 
@@ -97,7 +103,7 @@ export function createEngine({ repo, env = process.env, baseUrl = env.PUBLIC_BAS
     repo.updateSignal(id, { status: 'retracted', notes: [s.notes, `Retiré : ${reason || 'information non confirmée'}`].filter(Boolean).join(' · ') });
     if (s.dispatched_at && !s.demo) {
       const msg = `❌ INFORMATION RETIRÉE\n📦 ${s.product_name}\nMotif : ${reason || 'information non confirmée'}`;
-      for (const ch of channelsFor(s)) repo.logDelivery(id, `channel:${ch}`, (await deliverToChannel(ch, msg, { env, fetchImpl })).ok ? 'sent' : 'error');
+      for (const ch of channelsFor(s)) repo.logDelivery(id, `channel:${ch}`, (await deliverToChannel(ch, msg, { env: channelEnv(), fetchImpl })).ok ? 'sent' : 'error');
     }
     bus.emit('retracted', repo.signal(id));
     return repo.signal(id);
@@ -124,7 +130,7 @@ export function createEngine({ repo, env = process.env, baseUrl = env.PUBLIC_BAS
     // Salons Discord publics (département + zone), seuil de fiabilité propre. Jamais pour un signal démo.
     if (!signal.demo && rankOf(signal.reliability) >= rankOf(channelMin)) {
       for (const ch of channelsFor(signal)) {
-        const r = await deliverToChannel(ch, text, { env, fetchImpl });
+        const r = await deliverToChannel(ch, text, { env: channelEnv(), fetchImpl });
         repo.logDelivery(signal.id, `channel:${ch}`, r.ok ? (r.mode === 'outbox' ? 'outbox' : 'sent') : 'error', r.error);
         results.push(r);
       }
@@ -142,7 +148,7 @@ export function createEngine({ repo, env = process.env, baseUrl = env.PUBLIC_BAS
     return results;
   }
 
-  return { bus, recordSignal, verifySignal, retractSignal, reassess, channelsFor, publish };
+  return { bus, recordSignal, verifySignal, retractSignal, reassess, channelsFor, publish, channelEnv };
 }
 
 export function httpError(status, message) {
