@@ -5,11 +5,11 @@ import { matchEvent, classifyProduct } from './text.js';
 import { zoneForCommune } from './geo.js';
 import { matchSubscription } from './matcher.js';
 import { formatAlert, deliverToChannel, sendWebhook, isDiscordWebhook } from './notify/discord.js';
-import { readFileSync } from 'node:fs';
+import { readJson } from './paths.js';
 
-const zonesCfg = JSON.parse(readFileSync(new URL('../config/zones.json', import.meta.url), 'utf8'));
+const zonesCfg = readJson('config/zones.json');
 
-export function createEngine({ repo, env = process.env, baseUrl = env.PUBLIC_BASE_URL || '', fetchImpl } = {}) {
+export function createEngine({ repo, env = process.env, baseUrl = env.PUBLIC_BASE_URL || env.URL || '', fetchImpl } = {}) {
   const bus = new EventEmitter();
   bus.setMaxListeners(1000);
   const autoPublishMin = env.AUTO_PUBLISH_MIN_RELIABILITY || 'A_SURVEILLER';

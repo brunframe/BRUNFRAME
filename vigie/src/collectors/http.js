@@ -77,14 +77,22 @@ export async function politeFetch(url, { fetchImpl = fetch, accept = 'text/html,
   const wait = (lastHit.get(u.host) || 0) + HOST_MIN_INTERVAL_MS() - Date.now();
   if (wait > 0) await new Promise((r) => setTimeout(r, wait));
   lastHit.set(u.host, Date.now());
-  const res = await fetchImpl(u, { headers: { 'user-agent': UA(), accept, 'accept-language': 'fr-FR,fr;q=0.9' }, redirect: 'follow', signal: AbortSignal.timeout(30_000) });
+  let res; let current = u;
+  for (let hop = 0; ; hop++) {
+    res = await fetchImpl(current, { headers: { 'user-agent': UA(), accept, 'accept-language': 'fr-FR,fr;q=0.9' }, redirect: 'manual', signal: AbortSignal.timeout(25_000) });
+    const loc = res.status >= 300 && res.status < 400 && res.headers.get('location');
+    if (!loc) break;
+    if (hop >= 5) throw new Error('Trop de redirections');
+    current = skipGuards ? new URL(loc, current) : await assertPublicUrl(new URL(loc, current).href); // jamais vers une adresse interne
+    if (!(await robotsAllows(current, fetchImpl))) throw new BlockedError(`robots.txt interdit ${current.pathname}`);
+  }
   const body = await res.text();
   if (res.status === 403 || res.status === 429 || (res.status === 503 && ANTI_BOT.test(body))) {
     throw new BlockedError(`HTTP ${res.status} : accès refusé ou limité par le site (pas de contournement).`);
   }
   if (!res.ok) throw new Error(`HTTP ${res.status}`);
   if (ANTI_BOT.test(body.slice(0, 5000)) && !/<script[^>]+ld\+json/i.test(body)) throw new BlockedError('Protection anti-robot détectée : source suspendue.');
-  return { url: res.url || String(u), status: res.status, body, contentType: res.headers.get('content-type') || '' };
+  return { url: String(current), status: res.status, body, contentType: res.headers.get('content-type') || '' };
 }
 
 export function _resetHttpState() { lastHit.clear(); robotsCache.clear(); }

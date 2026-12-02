@@ -1,0 +1,15 @@
+# VIGIE sur Netlify — base directory : vigie
+#  · site : dist/ (interface)            · API : netlify/functions/api.mjs (/api/*)
+#  · veille 24 h/24 : watch.mjs (toutes les 10 min)   · import OSM : import-stores.mjs (fonction de fond)
+#  · données : Netlify Blobs (store « vigie »)
+# Secrets (ADMIN_TOKEN, webhooks Discord) : variables d'environnement Netlify, jamais dans ce fichier.
+[build]
+  command = "npm ci && npm run build:netlify"
+  publish = "dist"
+
+[build.environment]
+  NODE_VERSION = "24"
+
+[functions]
+  directory = "netlify/functions"
+  included_files = ["config/**", "data/**"]

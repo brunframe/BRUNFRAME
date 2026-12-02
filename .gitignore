@@ -11,3 +11,6 @@ dist-single/
 vigie/var/
 vigie/.env
 !vigie/.env.example
+vigie/dist/
+vigie/.netlify/
+.netlify/

@@ -38,14 +38,14 @@ function signalRow(s, actions) {
 async function loadMod() {
   const o = await api('/api/admin/overview');
   $('#pending-count').hidden = !o.pending.length; $('#pending-count').textContent = o.pending.length;
-  const act = (s) => `<button class="btn small" data-act="verify" data-id="${s.id}">✅ Confirmer (vérifié)</button>
-    <button class="btn small" data-act="publish" data-id="${s.id}">Publier tel quel (${esc(META.reliability[s.reliability].label)})</button>
-    <button class="btn small" data-act="source" data-id="${s.id}">+ Source</button>
-    <button class="btn small danger" data-act="retract" data-id="${s.id}">Rejeter</button>`;
+  const act = (s) => `<button class="btn sm" data-act="verify" data-id="${s.id}">✅ Confirmer (vérifié)</button>
+    <button class="btn sm" data-act="publish" data-id="${s.id}">Publier tel quel (${esc(META.reliability[s.reliability].label)})</button>
+    <button class="btn sm" data-act="source" data-id="${s.id}">+ Source</button>
+    <button class="btn sm danger" data-act="retract" data-id="${s.id}">Rejeter</button>`;
   $('#pending').innerHTML = o.pending.map((s) => signalRow(s, act(s))).join('') || '<p class="muted">Rien en attente.</p>';
   const pub = await api('/api/admin/signals?status=published');
-  $('#published').innerHTML = pub.slice(0, 40).map((s) => signalRow(s, `${s.reliability !== 'CONFIRME' ? `<button class="btn small" data-act="verify" data-id="${s.id}">✅ Confirmer</button>` : ''}
-    <button class="btn small" data-act="source" data-id="${s.id}">+ Source</button><button class="btn small danger" data-act="retract" data-id="${s.id}">Retirer</button>`)).join('') || '<p class="muted">Aucun.</p>';
+  $('#published').innerHTML = pub.slice(0, 40).map((s) => signalRow(s, `${s.reliability !== 'CONFIRME' ? `<button class="btn sm" data-act="verify" data-id="${s.id}">✅ Confirmer</button>` : ''}
+    <button class="btn sm" data-act="source" data-id="${s.id}">+ Source</button><button class="btn sm danger" data-act="retract" data-id="${s.id}">Retirer</button>`)).join('') || '<p class="muted">Aucun.</p>';
 }
 document.addEventListener('click', async (e) => {
   const b = e.target.closest('[data-act]'); if (!b) return;
@@ -101,14 +101,27 @@ $('#new-signal').onsubmit = async (e) => {
   } catch (err) { $('#ns-msg').textContent = err.message; }
 };
 
+async function loadOsmStatus() {
+  const o = await api('/api/admin/overview');
+  const i = o.osmImport;
+  $('#osm-status').innerHTML = `<strong>${o.realStores}</strong> magasins issus d’OpenStreetMap en base.`
+    + (i ? (i.ok ? ` Dernier import : ${fmt(i.at)} — ${i.found} trouvés, ${i.added} ajoutés (${esc(i.endpoint)}).` : ` Dernier import en échec (${fmt(i.at)}) : ${esc(i.error)}`) : ' Aucun import pour l’instant.');
+}
+$('#osm-import').onclick = async () => {
+  const b = $('#osm-import'); b.disabled = true; $('#osm-msg').textContent = 'Import en cours…';
+  try { const r = await api('/api/admin/import-stores', { method: 'POST' }); $('#osm-msg').textContent = r.message || `${r.found} trouvés, ${r.added} ajoutés.`; loadStores(); }
+  catch (err) { $('#osm-msg').textContent = err.message; } finally { b.disabled = false; }
+};
+
 async function loadStores() {
+  loadOsmStatus().catch(() => {});
   STORES = await api('/api/admin/stores'); fillSelects();
   const q = $('#store-filter').value.toLowerCase();
   const list = STORES.filter((s) => !q || `${s.name} ${s.city} ${s.brand}`.toLowerCase().includes(q));
   $('#store-total').textContent = STORES.length;
   $('#store-table').innerHTML = list.slice(0, 300).map((s) => `<tr><td>${esc(s.name)} ${s.demo ? '<span class="badge demo">DÉMO</span>' : ''}${s.active ? '' : ' <span class="muted">(inactif)</span>'}</td>
     <td>${esc(s.city || (s.scope === 'online' ? '🌐' : ''))}</td><td>${esc(s.store_type || '')}</td><td class="small muted">${esc(s.source_ref || s.source || '')}</td>
-    <td><button class="btn small" data-act="edit-store" data-id="${s.id}">Modifier</button></td></tr>`).join('');
+    <td><button class="btn sm" data-act="edit-store" data-id="${s.id}">Modifier</button></td></tr>`).join('');
 }
 $('#store-filter').oninput = loadStores;
 function editStore(id) {
@@ -155,7 +168,7 @@ async function loadEvents() {
   META = await (await fetch('/api/meta')).json();
   $('#event-list').innerHTML = META.events.map((e) => `<div class="card"><div class="row"><strong>${e.emoji} ${esc(e.name)}</strong>
     <span class="badge">${e.active ? '🟢 actif' : '⚪ inactif'}</span><span class="muted small">${esc(e.slug)}</span>
-    <button class="btn small" data-act="edit-event" data-id="${esc(e.slug)}" style="margin-left:auto">Modifier</button></div>
+    <button class="btn sm" data-act="edit-event" data-id="${esc(e.slug)}" style="margin-left:auto">Modifier</button></div>
     <p class="small muted">${e.aliases.map(esc).join(' · ')}</p></div>`).join('');
 }
 async function editEvent(slug) {
@@ -182,7 +195,7 @@ async function loadSources() {
   $('#source-table').innerHTML = list.map((s) => `<tr><td><a href="${esc(s.url)}" target="_blank" rel="noopener">${esc(s.label || s.url)}</a><br><span class="muted small">${esc(storeName(s.store_id))} · ${esc(META.sourceKinds[s.source_kind]?.label || '')}</span></td>
     <td>${esc(META.sourceTypes[s.kind] || s.kind)}<br><span class="muted small">toutes les ${s.interval_min} min</span></td><td class="small">${fmt(s.last_checked)}</td>
     <td class="small">${s.active ? '' : '⏸️ '}${esc(s.last_status || '—')}</td>
-    <td><button class="btn small" data-act="run-source" data-id="${s.id}">Lancer</button> <button class="btn small" data-act="toggle-source" data-id="${s.id}">${s.active ? 'Pause' : 'Activer'}</button></td></tr>`).join('') || '<tr><td colspan="5" class="muted">Aucune source.</td></tr>';
+    <td><button class="btn sm" data-act="run-source" data-id="${s.id}">Lancer</button> <button class="btn sm" data-act="toggle-source" data-id="${s.id}">${s.active ? 'Pause' : 'Activer'}</button></td></tr>`).join('') || '<tr><td colspan="5" class="muted">Aucune source.</td></tr>';
 }
 $('#source-form').onsubmit = async (e) => {
   e.preventDefault(); const f = Object.fromEntries(new FormData(e.target));
@@ -192,6 +205,7 @@ $('#source-form').onsubmit = async (e) => {
 async function loadDiscord() {
   const o = await api('/api/admin/overview');
   $('#discord-table').innerHTML = o.channels.map((c) => `<tr><td>${esc(c.channel)}</td><td class="mono small">${esc(c.env)}</td><td>${c.configured ? '🟢 webhook configuré' : '⚪ mode test (outbox)'}</td></tr>`).join('');
+  $('#watch-status').textContent = o.lastWatch ? `Dernière veille automatique : ${fmt(o.lastWatch.at)} — ${o.lastWatch.sources} source(s), ${o.lastWatch.signals} signal(s).` : 'Veille automatique : pas encore exécutée.';
   $('#thresholds').innerHTML = `Publication automatique à partir de : <strong>${esc(META.reliability[o.thresholds.autoPublish].label)}</strong> · Envoi dans les salons à partir de : <strong>${esc(META.reliability[o.thresholds.channel].label)}</strong> · Surveillance automatique : ${o.watchers ? 'active' : 'désactivée'}.`;
 }
 

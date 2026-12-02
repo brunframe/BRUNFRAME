@@ -1,12 +1,9 @@
 // Base SQLite (module natif node:sqlite) : schéma, chargement initial et accès aux données.
 import { DatabaseSync } from 'node:sqlite';
-import { readFileSync, existsSync, mkdirSync } from 'node:fs';
+import { existsSync, mkdirSync } from 'node:fs';
 import { dirname, join } from 'node:path';
-import { fileURLToPath } from 'node:url';
 import { normalize } from './text.js';
-
-const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
-const readJson = (p) => JSON.parse(readFileSync(join(ROOT, p), 'utf8'));
+import { ROOT, readJson } from './paths.js';
 const now = () => new Date().toISOString();
 const J = (v) => JSON.stringify(v ?? []);
 const P = (s, d = []) => { try { return s == null ? d : JSON.parse(s); } catch { return d; } };
@@ -53,6 +50,7 @@ CREATE TABLE IF NOT EXISTS subscriptions (
 CREATE TABLE IF NOT EXISTS deliveries (
   id INTEGER PRIMARY KEY, signal_id INTEGER NOT NULL, target TEXT NOT NULL, status TEXT NOT NULL, error TEXT, created_at TEXT
 );
+CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT, updated_at TEXT);
 CREATE INDEX IF NOT EXISTS idx_signals_store ON signals(store_id, detected_at);
 CREATE INDEX IF NOT EXISTS idx_signals_time ON signals(detected_at);
 CREATE INDEX IF NOT EXISTS idx_signals_dedupe ON signals(dedupe_key);
@@ -60,10 +58,11 @@ CREATE INDEX IF NOT EXISTS idx_sigsrc ON signal_sources(signal_id);
 CREATE INDEX IF NOT EXISTS idx_stores_insee ON stores(insee);
 `;
 
-export function openDb(file = process.env.VIGIE_DB || join(ROOT, 'var', 'vigie.db')) {
+/** wal=false : fichier unique (nécessaire quand la base est sauvegardée telle quelle dans Netlify Blobs). */
+export function openDb(file = process.env.VIGIE_DB || join(ROOT, 'var', 'vigie.db'), { wal = true } = {}) {
   if (file !== ':memory:') mkdirSync(dirname(file), { recursive: true });
   const db = new DatabaseSync(file);
-  db.exec('PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON;');
+  db.exec(`PRAGMA journal_mode = ${wal ? 'WAL' : 'DELETE'}; PRAGMA foreign_keys = ON;`);
   db.exec(SCHEMA);
   const repo = makeRepo(db);
   repo.bootstrap();
@@ -286,6 +285,10 @@ function makeRepo(db) {
       return repo.subscription(s.id);
     },
     deleteSubscription(id) { q('UPDATE subscriptions SET active=0, discord_webhook=NULL WHERE id=?').run(id); },
+
+    // ---------- Réglages / état technique ----------
+    getSetting(key, fallback = null) { const r = q('SELECT value FROM settings WHERE key=?').get(key); return r ? P(r.value, fallback) : fallback; },
+    setSetting(key, value) { q('INSERT INTO settings (key,value,updated_at) VALUES (?,?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value, updated_at=excluded.updated_at').run(key, JSON.stringify(value), now()); },
 
     // ---------- Livraisons ----------
     logDelivery(signalId, target, status, error = null) {

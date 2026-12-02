@@ -1,11 +1,10 @@
 // Mise en forme et envoi Discord (webhooks). Sans webhook configuré : écriture dans var/outbox.jsonl (mode test).
 import { appendFileSync, mkdirSync } from 'node:fs';
 import { dirname, join } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { ROOT } from '../paths.js';
 import { ALERT_TYPES, RELIABILITY } from '../model.js';
 import { CATEGORY_LABELS } from '../text.js';
 
-const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const TZ = 'Europe/Paris';
 
 export function frTime(iso) {

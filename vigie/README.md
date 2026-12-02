@@ -3,7 +3,23 @@
 Plateforme d'alertes : arrivages, sorties, réassorts et stocks, avec la **source, la date et le niveau de fiabilité** sur chaque alerte.
 Premier événement surveillé : **Pokémon 30th Anniversary**. Non affilié à The Pokémon Company, Nintendo ni aux enseignes.
 
-## Démarrer
+## En production (24 h/24)
+
+**https://vigie-alertes-67.netlify.app** — admin : `/admin` (jeton = variable `ADMIN_TOKEN` du projet Netlify `vigie-alertes-67`).
+
+| Élément | Rôle |
+|---|---|
+| `dist/` (build `npm run build:netlify`) | Interface : carte, alertes, « Mes alertes », admin |
+| `netlify/functions/api.mjs` | Toute l'API `/api/*` (même code que le serveur Node) |
+| `netlify/functions/watch.mjs` | Veille **toutes les 10 min** : sources surveillées → alertes → Discord |
+| `netlify/functions/import-stores.mjs` | Import des magasins OpenStreetMap (fonction de fond, 15 min max) |
+| Netlify Blobs, store `vigie` | Base SQLite persistée (écriture conditionnelle, rejouée en cas d'accès simultané) |
+
+- Le navigateur s'actualise seul toutes les 30 s (pas de connexion permanente en serverless).
+- Variables Netlify : `ADMIN_TOKEN`, `PUBLIC_BASE_URL`, `AWS_LAMBDA_JS_RUNTIME=nodejs24.x`, et pour Discord `DISCORD_WEBHOOK_…` (voir `.env.example`). Redéployer après modification.
+- Redéployer : outil Netlify (deploy-site) depuis `vigie/` ; le build Netlify réimporte les magasins OSM.
+
+## Démarrer en local
 
 ```bash
 cd vigie
@@ -11,11 +27,11 @@ npm install
 cp .env.example .env            # puis définir ADMIN_TOKEN (≥ 16 caractères)
 npm run import:communes         # 514 communes officielles du 67 (geo.api.gouv.fr)
 npm run import:stores           # magasins publics OpenStreetMap (Overpass)
-npm start                       # http://127.0.0.1:8787  — admin : /admin
-npm test                        # 26 tests (reconnaissance, fiabilité, distances, Discord, parcours complet)
+npm start                       # http://127.0.0.1:8787  — admin : /admin (temps réel SSE)
+npm test                        # 33 tests (reconnaissance, fiabilité, distances, Discord, parcours complet, hébergement Netlify)
 ```
 
-Démo sans données réelles : `npm run seed:demo` (magasins et signaux **fictifs marqués DÉMO**, jamais envoyés sur Discord), `npm run clear-demo` pour les retirer.
+Démo sans données réelles : `npm run seed:demo` (magasins et signaux **fictifs marqués DÉMO**, jamais envoyés sur Discord), `npm run clear-demo` pour les retirer. Démo statique : `npm run build:demo`.
 
 ## Ce que fait le système
 

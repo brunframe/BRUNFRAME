@@ -7,17 +7,17 @@
   <title>VIGIE Admin</title>
   <link rel="icon" href="/icon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="/app.css">
+  <meta name="theme-color" content="#07090d">
 </head>
-<body>
-  <header class="top">
-    <div class="top-row">
-      <a class="brand" href="/"><img src="/icon.svg" alt="" width="30" height="30"><span>VIGIE <small>· admin</small></span></a>
-      <form id="login" class="row" style="margin-left:auto">
-        <input type="password" id="token" placeholder="Jeton admin (ADMIN_TOKEN)" aria-label="Jeton admin" style="width:220px">
-        <button class="btn small" type="submit">Connexion</button>
-      </form>
-    </div>
-    <nav class="tabs" role="tablist" id="admin-tabs">
+<body class="admin">
+  <header class="appbar">
+    <a class="brand" href="/"><img src="/icon.svg" alt="" width="32" height="32"><span class="wordmark">VIGIE</span><span class="brand-zone">ADMIN</span></a>
+    <form id="login" class="appbar-end">
+      <input type="password" id="token" placeholder="Jeton admin" aria-label="Jeton admin (ADMIN_TOKEN)" style="width:200px;min-height:38px">
+      <button class="btn sm" type="submit">Connexion</button>
+    </form>
+  </header>
+  <nav class="admin-tabs" role="tablist" id="admin-tabs">
       <button class="tab" data-view="mod" aria-selected="true">🛡️ Modération <span class="count" id="pending-count" hidden></span></button>
       <button class="tab" data-view="new" aria-selected="false">➕ Nouveau signal</button>
       <button class="tab" data-view="stores" aria-selected="false">🏪 Magasins</button>
@@ -25,8 +25,7 @@
       <button class="tab" data-view="events" aria-selected="false">🎴 Événements</button>
       <button class="tab" data-view="sources" aria-selected="false">📡 Sources</button>
       <button class="tab" data-view="discord" aria-selected="false">💬 Discord</button>
-    </nav>
-  </header>
+  </nav>
   <main>
     <p class="empty" id="locked">Entrez le jeton admin défini dans <code>.env</code> (ADMIN_TOKEN).</p>
 
@@ -58,6 +57,12 @@
     </section>
 
     <section class="view" id="view-stores" hidden>
+      <div class="card form-grid">
+        <h2>Base magasins OpenStreetMap</h2>
+        <p class="small muted" id="osm-status" style="margin:0">—</p>
+        <div class="row"><button class="btn primary sm" type="button" id="osm-import">Importer / mettre à jour depuis OpenStreetMap</button><span class="small muted" id="osm-msg"></span></div>
+        <p class="small faint" style="margin:0">Ajoute les nouveaux magasins publiés dans OSM (enseignes de config/retailers.json + boutiques jeux/jouets/collection du 67). Les fiches existantes et vos modifications sont conservées.</p>
+      </div>
       <form class="card form-grid" id="store-form">
         <h2 id="store-form-title">Ajouter un magasin</h2>
         <input type="hidden" name="id">
@@ -78,7 +83,7 @@
           <label class="field">Produits potentiellement vendus (séparés par des virgules)<input type="text" name="products" placeholder="booster, etb, coffret"></label>
         </div>
         <datalist id="admin-communes"></datalist>
-        <div class="row"><button class="btn primary" type="submit">Enregistrer</button><button class="btn small" type="reset" id="store-reset">Nouveau</button><span class="muted small" id="store-msg"></span></div>
+        <div class="row"><button class="btn primary" type="submit">Enregistrer</button><button class="btn sm" type="reset" id="store-reset">Nouveau</button><span class="muted small" id="store-msg"></span></div>
       </form>
       <div class="card"><h2>Magasins (<span id="store-total">0</span>)</h2>
         <input type="search" id="store-filter" placeholder="Filtrer (nom, ville, enseigne)">
@@ -134,7 +139,8 @@
       <div class="card"><h2>Salons Discord</h2>
         <p class="muted small">Chaque salon reçoit les alertes via un webhook défini dans <code>.env</code> (jamais exposé au navigateur). Sans webhook : les messages sont écrits dans <code>var/outbox.jsonl</code> (mode test). <code>npm run discord:setup</code> crée les salons et webhooks si un bot est configuré.</p>
         <div class="table-wrap"><table><thead><tr><th>Salon</th><th>Variable</th><th>État</th></tr></thead><tbody id="discord-table"></tbody></table></div>
-        <p class="small" id="thresholds"></p></div>
+        <p class="small" id="thresholds"></p>
+        <p class="small muted" id="watch-status"></p></div>
     </section>
   </main>
   <script src="/admin.js" type="module"></script>

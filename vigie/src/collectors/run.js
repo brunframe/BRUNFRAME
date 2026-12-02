@@ -100,9 +100,13 @@ export async function runSource(source, { repo, engine, fetchImpl, skipGuards = 
   }
 }
 
-export async function runDue({ repo, engine, fetchImpl, all = false }) {
-  const list = all ? repo.sources().filter((s) => s.active) : repo.dueSources();
+export async function runDue({ repo, engine, fetchImpl, all = false, deadline = Infinity }) {
+  const list = (all ? repo.sources().filter((s) => s.active) : repo.dueSources())
+    .sort((a, b) => Date.parse(a.last_checked || 0) - Date.parse(b.last_checked || 0)); // les plus anciennes d'abord
   const out = [];
-  for (const s of list) out.push({ id: s.id, ...(await runSource(s, { repo, engine, fetchImpl })) });
+  for (const s of list) {
+    if (Date.now() > deadline - 6000) break; // le reste passera au prochain cycle
+    out.push({ id: s.id, ...(await runSource(s, { repo, engine, fetchImpl })) });
+  }
   return out;
 }

@@ -1,8 +1,8 @@
 // Serveur HTTP VIGIE : API publique, espace admin, flux temps réel (SSE), fichiers statiques.
 import { createServer as createHttpServer } from 'node:http';
 import { readFile, stat } from 'node:fs/promises';
-import { join, dirname, extname, normalize as normPath } from 'node:path';
-import { fileURLToPath, pathToFileURL } from 'node:url';
+import { join, extname, normalize as normPath } from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { randomBytes, createHash, timingSafeEqual } from 'node:crypto';
 import { openDb } from './db.js';
 import { createEngine, httpError } from './alerts.js';
@@ -12,14 +12,17 @@ import { haversineKm, storePoint, roundKm } from './geo.js';
 import { matchEvent, classifyProduct, inferAlertType, CATEGORY_LABELS, slugify } from './text.js';
 import { isDiscordWebhook, channelEnvName } from './notify/discord.js';
 import { runDue, runSource, SOURCE_TYPES } from './collectors/run.js';
+import { fetchStoresFromOSM } from './osm.js';
 
-const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
+import { ROOT, readJson } from './paths.js';
+
 const PUBLIC = join(ROOT, 'public');
 const LEAFLET = join(ROOT, 'node_modules', 'leaflet', 'dist');
-const zonesCfg = JSON.parse(await readFile(join(ROOT, 'config/zones.json'), 'utf8'));
+const zonesCfg = readJson('config/zones.json');
 const brand = { name: 'VIGIE', tagline: 'Alertes Pokémon TCG · en ligne & Bas-Rhin (67)' };
 
-const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8',
+const LIB = new Set(['model.js', 'geo.js', 'matcher.js']); // modules purs partagés avec le navigateur
+const MIME = { '.woff2': 'font/woff2', '.txt': 'text/plain; charset=utf-8', '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8',
   '.png': 'image/png', '.svg': 'image/svg+xml', '.json': 'application/json', '.ico': 'image/x-icon', '.webmanifest': 'application/manifest+json' };
 const SECURITY_HEADERS = {
   'x-content-type-options': 'nosniff', 'referrer-policy': 'strict-origin-when-cross-origin', 'x-frame-options': 'DENY',
@@ -28,7 +31,7 @@ const SECURITY_HEADERS = {
 
 const sha = (s) => createHash('sha256').update(String(s)).digest('hex');
 
-export function createApp({ repo = openDb(), env = process.env, fetchImpl } = {}) {
+export function createApp({ repo = openDb(), env = process.env, fetchImpl, hooks = {} } = {}) {
   const engine = createEngine({ repo, env, fetchImpl });
   const hits = new Map();
   const statusWindow = Number(env.STATUS_WINDOW_DAYS || 7);
@@ -202,7 +205,9 @@ export function createApp({ repo = openDb(), env = process.env, fetchImpl } = {}
       pending: repo.signals({ status: 'pending', limit: 100 }),
       channels: channels.map((c) => ({ channel: c, env: channelEnvName(c), configured: !!env[channelEnvName(c)] })),
       thresholds: { autoPublish: env.AUTO_PUBLISH_MIN_RELIABILITY || 'A_SURVEILLER', channel: env.CHANNEL_MIN_RELIABILITY || 'A_SURVEILLER' },
-      watchers: env.WATCHERS !== 'off',
+      watchers: env.WATCHERS !== 'off' || !!hooks.triggerImport,
+      osmImport: repo.getSetting('osm_import'), lastWatch: repo.getSetting('last_watch'),
+      realStores: repo.stores({ includeInactive: true }).filter((s) => !s.demo && s.source_ref?.startsWith('osm:')).length,
     };
   });
   on('GET', '/api/admin/signals', ({ req, url }) => { requireAdmin(req); return repo.signals({ status: url.searchParams.get('status') || null, limit: 200 }); });
@@ -225,6 +230,21 @@ export function createApp({ repo = openDb(), env = process.env, fetchImpl } = {}
   });
   on('POST', '/api/admin/signals/:id/retract', ({ req, params, body }) => { requireAdmin(req); return engine.retractSignal(Number(params.id), body); });
 
+  // Import des magasins OpenStreetMap (fonction de fond sur Netlify, en direct en local).
+  on('POST', '/api/admin/import-stores', async ({ req }) => {
+    requireAdmin(req);
+    if (hooks.triggerImport) {
+      const r = await hooks.triggerImport(env.PUBLIC_BASE_URL);
+      if (!r.ok) throw httpError(502, `Déclenchement refusé (HTTP ${r.status}).`);
+      return { started: true, message: 'Import lancé en arrière-plan (1 à 3 minutes). Rechargez ensuite.' };
+    }
+    const communes = repo.communes().map((c) => ({ ...c, nom: c.name, codesPostaux: c.postcodes }));
+    const { stores, endpoint, examined } = await fetchStoresFromOSM({ communes, fetchImpl });
+    const added = repo.importStores(stores);
+    const res = { at: new Date().toISOString(), ok: true, endpoint, examined, found: stores.length, added };
+    repo.setSetting('osm_import', res);
+    return res;
+  });
   on('GET', '/api/admin/stores', ({ req }) => { requireAdmin(req); return repo.stores({ includeInactive: true, scope: null }); });
   on('POST', '/api/admin/stores', ({ req, body }) => { requireAdmin(req); if (!body.name) throw httpError(400, 'Nom requis.'); return repo.saveStore({ ...body, id: undefined }); });
   on('PUT', '/api/admin/stores/:id', ({ req, params, body }) => {
@@ -291,13 +311,14 @@ export function createApp({ repo = openDb(), env = process.env, fetchImpl } = {}
   async function serveStatic(res, pathname) {
     let base = PUBLIC; let p = pathname;
     if (p.startsWith('/vendor/leaflet/')) { base = LEAFLET; p = p.slice('/vendor/leaflet'.length); }
+    else if (p.startsWith('/lib/') && LIB.has(p.slice(5))) { base = join(ROOT, 'src'); p = p.slice(4); }
     if (p === '/') p = '/index.html';
     if (p === '/admin') p = '/admin.html';
     const file = normPath(join(base, p));
     if (!file.startsWith(base)) return false;
     try {
       if (!(await stat(file)).isFile()) return false;
-      res.writeHead(200, { 'content-type': MIME[extname(file)] || 'application/octet-stream', 'cache-control': p.endsWith('.html') ? 'no-cache' : 'public, max-age=3600', ...SECURITY_HEADERS });
+      res.writeHead(200, { 'content-type': MIME[extname(file)] || 'application/octet-stream', 'cache-control': /\.(html|js|css|webmanifest)$/.test(p) ? 'no-cache' : 'public, max-age=86400', ...SECURITY_HEADERS });
       res.end(await readFile(file));
       return true;
     } catch { return false; }

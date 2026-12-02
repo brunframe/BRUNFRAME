@@ -2,135 +2,210 @@
 <html lang="fr">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>VIGIE — Alertes Pokémon TCG Bas-Rhin</title>
-  <meta name="description" content="Alertes arrivages, sorties et réassorts Pokémon TCG : magasins en ligne et magasins physiques du Bas-Rhin (67). Sources publiques, fiabilité affichée.">
-  <meta name="theme-color" content="#0a0e13">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>VIGIE — Alertes Pokémon TCG · Bas-Rhin</title>
+  <meta name="description" content="Arrivages, sorties et réassorts Pokémon TCG dans les magasins du Bas-Rhin (67) et en ligne. Chaque alerte avec sa source, sa date et son niveau de fiabilité.">
+  <meta name="theme-color" content="#07090d">
+  <meta name="color-scheme" content="dark">
   <link rel="icon" href="/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="/icons/icon-180.png">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="preload" href="/fonts/inter.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="/fonts/space-grotesk.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="/vendor/leaflet/leaflet.css">
   <link rel="stylesheet" href="/app.css">
+  <script src="/config.js"></script>
 </head>
 <body>
-  <header class="top">
-    <div class="top-row">
-      <a class="brand" href="/">
-        <img src="/icon.svg" alt="" width="30" height="30">
-        <span>VIGIE <small>· 67</small></span>
+  <a class="skip" href="#main">Aller au contenu</a>
+
+  <header class="appbar">
+    <a class="brand" href="#/carte" aria-label="VIGIE — accueil">
+      <img src="/icon.svg" alt="" width="32" height="32">
+      <span class="wordmark">VIGIE</span><span class="brand-zone">67</span>
+    </a>
+    <nav class="nav" aria-label="Sections">
+      <a href="#/carte" data-view="map">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2-6-2Z"/><path d="M9 4v14M15 6v14"/></svg>
+        <span>Carte</span>
       </a>
-      <label class="event-pick"><span class="sr" hidden>Événement</span>
-        <select id="event-filter" aria-label="Événement surveillé"></select>
-      </label>
-    </div>
-    <nav class="tabs" role="tablist">
-      <button class="tab" role="tab" data-view="map" aria-selected="true">🗺️ Carte 67</button>
-      <button class="tab" role="tab" data-view="feed" aria-selected="false">🚨 Alertes</button>
-      <button class="tab" role="tab" data-view="me" aria-selected="false">🔔 Mes alertes <span class="count" id="me-count" hidden></span></button>
+      <a href="#/alertes" data-view="feed">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v2M5.6 5.6 7 7M3 12h2M19 12h2M17 7l1.4-1.4"/><path d="M6 18v-4a6 6 0 0 1 12 0v4"/><path d="M4 18h16v3H4z"/></svg>
+        <span>Alertes</span><span class="badge-count" id="feed-count" hidden></span>
+      </a>
+      <a href="#/mes-alertes" data-view="me">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 8a6 6 0 1 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.7 21a2 2 0 0 1-3.4 0"/></svg>
+        <span>Mes alertes</span><span class="badge-count" id="me-count" hidden></span>
+      </a>
     </nav>
+    <div class="appbar-end">
+      <label class="event-pill"><span class="sr-only">Événement surveillé</span><select id="event-filter"></select></label>
+      <span class="live" id="live" role="status"><span class="live-text">Connexion…</span></span>
+    </div>
   </header>
 
-  <main>
-    <!-- CARTE -->
-    <section class="view" id="view-map" aria-label="Carte des magasins du Bas-Rhin">
-      <div class="map-tools">
-        <label class="field">Distance depuis
-          <select id="from"></select>
+  <div class="demo-banner" id="demo-banner" hidden>
+    <strong>DÉMO</strong> Magasins et alertes fictifs pour découvrir l’outil. Aucune information réelle de stock.
+  </div>
+
+  <main id="main" tabindex="-1">
+    <!-- ================= CARTE ================= -->
+    <section class="view" id="view-map" aria-labelledby="map-title">
+      <div class="hero">
+        <div>
+          <div class="eyebrow" id="map-eyebrow">Bas-Rhin · 67</div>
+          <h1 id="map-title">Où trouver <span class="grad" id="map-event">Pokémon 30 ans</span> près de chez vous</h1>
+        </div>
+        <p class="hero-sub" id="pulse-sub">Chargement des magasins surveillés…</p>
+        <div class="chips scroll" id="status-chips" role="group" aria-label="Filtrer par statut"></div>
+      </div>
+
+      <div class="tools">
+        <div class="search-row">
+          <svg class="search-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+          <input type="search" id="search" placeholder="Magasin, enseigne ou ville du 67" autocomplete="off" aria-label="Rechercher un magasin ou une ville" aria-controls="suggest" aria-expanded="false">
+          <button class="icon-btn" id="locate" type="button" title="Autour de moi" aria-label="Utiliser ma position">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg>
+          </button>
+          <div class="suggest" id="suggest" role="listbox" hidden></div>
+        </div>
+        <div class="near">
+          <span class="lbl">Autour de</span>
+          <select id="from" aria-label="Point de départ des distances"></select>
+          <select id="radius-select" class="mobile-only" aria-label="Rayon"></select>
+          <div class="chips desktop-only" id="radius-chips" role="group" aria-label="Rayon"></div>
+        </div>
+      </div>
+
+      <div class="view-toggle">
+        <div class="seg" role="group" aria-label="Affichage">
+          <button type="button" data-mode="map" aria-pressed="true">Carte</button>
+          <button type="button" data-mode="list" aria-pressed="false">Liste</button>
+        </div>
+        <div class="legend" id="legend"></div>
+      </div>
+
+      <div class="map-layout" id="map-layout">
+        <div class="store-list" id="store-list" data-mobile-hidden="true" aria-label="Liste des magasins"></div>
+        <div class="map-area" id="map-area">
+          <div id="map" role="region" aria-label="Carte des magasins du Bas-Rhin"></div>
+          <div class="map-fab">
+            <button class="icon-btn" id="fit" type="button" title="Voir tout le 67" aria-label="Recentrer sur le Bas-Rhin">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>
+            </button>
+          </div>
+          <aside class="sheet" id="sheet" hidden aria-live="polite" aria-label="Fiche magasin"></aside>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================= ALERTES ================= -->
+    <section class="view" id="view-feed" hidden aria-labelledby="feed-title">
+      <div class="page-head">
+        <div><div class="eyebrow">Fil en direct</div><h1 id="feed-title">Dernières alertes</h1></div>
+        <div class="seg" id="scope-seg" role="group" aria-label="Portée">
+          <button type="button" data-scope="" aria-pressed="true">Tout</button>
+          <button type="button" data-scope="physical" aria-pressed="false">🏪 Magasins 67</button>
+          <button type="button" data-scope="online" aria-pressed="false">🌐 En ligne</button>
+        </div>
+      </div>
+      <div class="filters">
+        <div class="chips scroll" id="type-chips" role="group" aria-label="Types d’alertes"></div>
+        <label class="switch" style="max-width:520px">
+          <span class="switch-label"><strong>Masquer les rumeurs</strong><span>Informations non vérifiées (🔴)</span></span>
+          <input type="checkbox" id="hide-rumors">
         </label>
-        <div class="field">
-          <span class="muted small">Rayon</span>
-          <div class="chips" id="radius-chips"></div>
-        </div>
-        <p class="muted small" id="store-count" style="margin:0 0 8px"></p>
       </div>
-      <div class="legend" id="legend"></div>
-      <div class="map-wrap" id="map-wrap">
-        <div id="map" role="application" aria-label="Carte"></div>
-        <aside class="panel" id="store-panel" hidden aria-live="polite"></aside>
-      </div>
-      <div class="card" id="nearby">
-        <h2>Magasins surveillés</h2>
-        <div class="table-wrap"><table><thead><tr><th>Statut</th><th>Magasin</th><th>Ville</th><th>Distance</th><th>Dernier signal</th></tr></thead><tbody id="store-rows"></tbody></table></div>
-      </div>
+      <p class="notice">⚠️ Chaque alerte affiche sa source, sa date et sa fiabilité. Une rumeur n’est jamais présentée comme une certitude : vérifiez avant de vous déplacer.</p>
+      <div class="feed" id="feed"><div class="skeleton"></div><div class="skeleton"></div><div class="skeleton"></div></div>
     </section>
 
-    <!-- FIL -->
-    <section class="view" id="view-feed" hidden aria-label="Fil d’alertes">
-      <div class="row">
-        <div class="chips" id="scope-chips">
-          <button class="chip" data-scope="" aria-pressed="true">Tout</button>
-          <button class="chip" data-scope="physical" aria-pressed="false">🏪 Magasins 67</button>
-          <button class="chip" data-scope="online" aria-pressed="false">🌐 En ligne</button>
-        </div>
-        <span class="muted small" id="live-state">● direct</span>
-      </div>
-      <p class="notice">Chaque alerte affiche sa source, sa date et son niveau de fiabilité. Une <strong>rumeur</strong> n’est jamais présentée comme une certitude : vérifiez avant de vous déplacer.</p>
-      <div class="feed" id="feed"></div>
-    </section>
-
-    <!-- MES ALERTES -->
-    <section class="view" id="view-me" hidden aria-label="Mes alertes">
+    <!-- ================= MES ALERTES ================= -->
+    <section class="view" id="view-me" hidden aria-labelledby="me-title">
       <div class="me-layout">
-        <form class="card form-grid" id="sub-form" autocomplete="off">
-          <h2>Ce que je veux surveiller</h2>
-          <label class="field">Prénom ou pseudo (optionnel)
-            <input type="text" name="name" maxlength="60" placeholder="Paul">
-          </label>
-          <fieldset>
-            <legend>📍 Villes</legend>
-            <label class="toggle"><input type="checkbox" name="all_department"> <strong>Tout le Bas-Rhin</strong> <span class="muted small">(toutes les alertes du 67)</span></label>
-            <div class="chips" id="city-chips"></div>
-            <label class="field">Ajouter une autre commune du 67
-              <input type="search" id="city-search" list="communes-list" placeholder="Nom ou code postal">
+        <form id="sub-form" class="steps" autocomplete="off" novalidate>
+          <div class="page-head" style="align-items:start">
+            <div><div class="eyebrow">Alertes personnalisées</div><h1 id="me-title">Ne recevez que ce qui compte pour vous</h1>
+              <p class="muted small" style="margin:6px 0 0">Sans compte : vos réglages restent sur cet appareil.</p></div>
+          </div>
+
+          <div>
+            <p class="subhead" style="margin-bottom:10px">Démarrer en un geste</p>
+            <div class="presets" id="presets"></div>
+          </div>
+
+          <fieldset class="step" id="step-where">
+            <legend class="sr-only">Où</legend>
+            <div class="step-head"><span class="step-num">1</span><div><h2>Où ?</h2><p>Villes, tout le 67 ou un rayon autour d’un point.</p></div></div>
+            <label class="switch">
+              <span class="switch-label"><strong>📍 Tout le Bas-Rhin</strong><span>Toutes les alertes des magasins du département</span></span>
+              <input type="checkbox" name="all_department">
             </label>
-            <datalist id="communes-list"></datalist>
-          </fieldset>
-          <fieldset>
-            <legend>📏 Rayon autour d’un point</legend>
-            <div class="chips" id="sub-radius"></div>
-            <div class="row">
-              <label class="field" style="flex:1">Autour de
-                <select name="center_code" id="center-code"></select>
-              </label>
-              <button type="button" class="btn small" id="use-geo">Ma position</button>
+            <div id="cities-block">
+              <p class="subhead" style="margin-bottom:8px">Villes</p>
+              <div class="chips" id="city-chips"></div>
+              <div class="search-row" style="margin-top:10px">
+                <svg class="search-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+                <input type="search" id="city-search" placeholder="Ajouter une commune (nom ou code postal)" aria-label="Ajouter une commune">
+                <div class="suggest" id="city-suggest" hidden style="right:0"></div>
+              </div>
             </div>
-            <p class="muted small" id="geo-note" hidden></p>
+            <div>
+              <p class="subhead" style="margin-bottom:8px">Rayon</p>
+              <div class="chips" id="sub-radius"></div>
+              <div class="near" style="margin-top:10px" id="center-row">
+                <span class="lbl">autour de</span>
+                <select name="center_code" id="center-code" aria-label="Centre du rayon"></select>
+                <button type="button" class="btn sm" id="use-geo">◎ Ma position</button>
+              </div>
+              <p class="muted small" id="geo-note" hidden></p>
+            </div>
           </fieldset>
-          <fieldset>
-            <legend>🎴 Événements</legend>
-            <div class="chips" id="sub-events"></div>
-            <p class="muted small">Aucun choix = tous les événements actifs.</p>
+
+          <fieldset class="step">
+            <legend class="sr-only">Quoi</legend>
+            <div class="step-head"><span class="step-num">2</span><div><h2>Quoi ?</h2><p>Événements et types d’alertes.</p></div></div>
+            <div><p class="subhead" style="margin-bottom:8px">Événements <span class="faint">(aucun choix = tous les actifs)</span></p><div class="chips" id="sub-events"></div></div>
+            <div><p class="subhead" style="margin-bottom:8px">Types</p><div class="chips" id="sub-types"></div></div>
+            <div><p class="subhead" style="margin-bottom:8px">Fiabilité minimale</p><div class="rel-list" id="rel-list"></div></div>
           </fieldset>
-          <fieldset>
-            <legend>🚦 Types d’alertes</legend>
-            <div class="chips" id="sub-types"></div>
-            <label class="field">Fiabilité minimale
-              <select name="min_reliability" id="min-rel"></select>
+
+          <fieldset class="step">
+            <legend class="sr-only">Comment</legend>
+            <div class="step-head"><span class="step-num">3</span><div><h2>Comment ?</h2><p>Où recevoir vos alertes.</p></div></div>
+            <label class="switch">
+              <span class="switch-label"><strong>🔔 Notifications sur cet appareil</strong><span id="notif-state">Pendant que VIGIE est ouvert</span></span>
+              <input type="checkbox" id="notif-toggle">
             </label>
-          </fieldset>
-          <fieldset>
-            <legend>📡 Réception</legend>
-            <label class="toggle"><input type="checkbox" name="online" checked> 🌐 Inclure les magasins en ligne</label>
+            <label class="switch">
+              <span class="switch-label"><strong>🌐 Boutiques en ligne</strong><span>Précommandes, réassorts et stocks sur les sites marchands</span></span>
+              <input type="checkbox" name="online" checked>
+            </label>
             <label class="field">Webhook Discord personnel (optionnel)
-              <input type="url" name="discord_webhook" placeholder="https://discord.com/api/webhooks/…">
+              <input type="url" name="discord_webhook" placeholder="https://discord.com/api/webhooks/…" inputmode="url">
             </label>
-            <button type="button" class="btn small" id="notif-btn">Activer les notifications du navigateur</button>
+            <label class="field">Prénom ou pseudo (optionnel)
+              <input type="text" name="name" maxlength="60" placeholder="Paul">
+            </label>
           </fieldset>
-          <div class="row">
-            <button class="btn primary" type="submit" id="sub-save">Enregistrer mes alertes</button>
-            <button class="btn danger small" type="button" id="sub-delete" hidden>Supprimer</button>
-            <span class="muted small" id="sub-msg" role="status"></span>
+
+          <div class="savebar">
+            <div class="preview" id="preview" aria-live="polite">Choisissez une zone</div>
+            <button class="btn primary" type="submit" id="sub-save">Activer</button>
           </div>
         </form>
-        <div class="view">
-          <div class="card" id="sub-summary" hidden></div>
-          <div class="feed" id="my-feed"><p class="empty">Enregistrez vos préférences pour recevoir vos alertes ici.</p></div>
-        </div>
+
+        <aside class="me-side">
+          <div class="card summary" id="sub-summary" hidden></div>
+          <div class="feed" id="my-feed"><div class="empty"><strong>Vos alertes arriveront ici</strong>Choisissez une zone puis « Activer ».</div></div>
+        </aside>
       </div>
     </section>
   </main>
 
   <footer>
-    <p>VIGIE n’est affilié ni à The Pokémon Company, ni à Nintendo, ni aux enseignes citées. Informations issues de sources publiques, sans accès à des données internes ni achat automatisé.</p>
-    <p>Fonds de carte © contributeurs OpenStreetMap (ODbL) · Communes : geo.api.gouv.fr (Etalab, Licence Ouverte).</p>
+    <p>VIGIE n’est affilié ni à The Pokémon Company, ni à Nintendo, ni aux enseignes citées. Sources publiques uniquement : aucun accès à des données internes, aucun achat automatisé.</p>
+    <p>Carte © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">contributeurs OpenStreetMap</a> (ODbL) · Communes : geo.api.gouv.fr (Etalab).</p>
   </footer>
 
   <script src="/vendor/leaflet/leaflet.js"></script>
