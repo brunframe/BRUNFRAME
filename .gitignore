@@ -10,3 +10,4 @@ dist-single/
 # VIGIE (plateforme d’alertes)
 vigie/var/
 vigie/.env
+!vigie/.env.example
