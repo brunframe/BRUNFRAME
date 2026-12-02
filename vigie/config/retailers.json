@@ -1,0 +1,28 @@
+{
+  "_doc": "Enseignes reconnues à l'import OpenStreetMap. pattern = regex (insensible à la casse) testée sur brand puis name. exclude = formats de proximité ignorés. products = produits Pokémon POTENTIELLEMENT vendus (estimation par type de magasin, modifiable par magasin).",
+  "retailers": [
+    { "brand": "Auchan", "pattern": "auchan", "exclude": "piéton|pieton|express|minute", "type": "hypermarche" },
+    { "brand": "E.Leclerc", "pattern": "leclerc", "exclude": "drive|relais|location|voyages|optique|brico|sport|espace culturel", "type": "hypermarche" },
+    { "brand": "Espace Culturel E.Leclerc", "pattern": "espace culturel", "type": "culture" },
+    { "brand": "Carrefour", "pattern": "carrefour", "exclude": "city|express|proxi|contact|drive|location|voyages|bio", "type": "hypermarche" },
+    { "brand": "Cultura", "pattern": "cultura", "type": "culture" },
+    { "brand": "King Jouet", "pattern": "king ?jouet", "type": "jouets" },
+    { "brand": "JouéClub", "pattern": "jou[eé] ?club", "type": "jouets" },
+    { "brand": "La Grande Récré", "pattern": "grande r[eé]cr[eé]", "type": "jouets" },
+    { "brand": "Fnac", "pattern": "\\bfnac\\b", "exclude": "darty", "type": "culture" },
+    { "brand": "Micromania", "pattern": "micromania", "type": "jeux-video" },
+    { "brand": "Cora", "pattern": "\\bcora\\b", "type": "hypermarche" },
+    { "brand": "Hyper U / Super U", "pattern": "\\b(hyper|super) u\\b", "type": "hypermarche" },
+    { "brand": "Intermarché", "pattern": "intermarch", "exclude": "contact|express", "type": "hypermarche" },
+    { "brand": "Action", "pattern": "^action$", "type": "discount" }
+  ],
+  "specialistShopTags": ["games", "collector", "anime", "comic", "hobby", "toys", "video_games"],
+  "productsByType": {
+    "hypermarche": ["booster", "bundle", "coffret", "etb"],
+    "culture": ["booster", "bundle", "coffret", "etb", "display", "collection_speciale"],
+    "jouets": ["booster", "coffret", "etb", "derive"],
+    "jeux-video": ["booster", "coffret", "etb", "derive"],
+    "discount": ["booster"],
+    "tcg": ["booster", "display", "etb", "coffret", "bundle", "promo", "collection_speciale", "edition_limitee", "precommande"]
+  }
+}

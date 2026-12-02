@@ -1,0 +1,28 @@
+{
+  "name": "vigie-alertes-tcg",
+  "private": true,
+  "version": "0.1.0",
+  "description": "VIGIE — alertes Pokémon TCG : magasins en ligne + magasins physiques du Bas-Rhin (67).",
+  "type": "module",
+  "engines": {
+    "node": ">=22.13"
+  },
+  "scripts": {
+    "start": "node src/server.js",
+    "dev": "node --watch src/server.js",
+    "test": "node --test --test-reporter=spec test/*.test.js",
+    "watch:once": "node src/cli.js watch-once",
+    "import:communes": "node scripts/import-communes.mjs",
+    "import:stores": "node scripts/import-stores-osm.mjs",
+    "seed:demo": "node src/cli.js seed-demo",
+    "discord:setup": "node scripts/discord-setup.mjs",
+    "ui:capture": "node test/ui-capture.mjs",
+    "clear-demo": "node src/cli.js clear-demo"
+  },
+  "dependencies": {
+    "leaflet": "1.9.4"
+  },
+  "devDependencies": {
+    "@etalab/decoupage-administratif": "6.1.0"
+  }
+}

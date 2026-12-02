@@ -1,0 +1,25 @@
+{
+  "_doc": "Zone géographique et salons Discord. Les communes sont désignées par leur nom officiel (résolu en code INSEE au chargement). Modifiable ensuite depuis /admin (onglet Communes).",
+  "department": { "code": "67", "name": "Bas-Rhin", "channel": "🗺️-bas-rhin-67" },
+  "onlineChannel": "🌐-en-ligne",
+  "priority": [
+    "Strasbourg", "Schiltigheim", "Bischheim", "Hœnheim", "Illkirch-Graffenstaden", "Lingolsheim",
+    "Geispolsheim", "Vendenheim", "Mundolsheim", "Ostwald", "Eckbolsheim", "Wolfisheim",
+    "Haguenau", "Saverne", "Sélestat", "Molsheim", "Obernai"
+  ],
+  "priorityEpci": ["Eurométropole de Strasbourg"],
+  "zones": [
+    { "slug": "strasbourg", "name": "Strasbourg", "channel": "📍-strasbourg", "hub": "Strasbourg", "fallbackRadiusKm": 6,
+      "communes": ["Strasbourg", "Schiltigheim", "Bischheim", "Hœnheim", "Eckbolsheim", "Wolfisheim", "Vendenheim", "Mundolsheim"] },
+    { "slug": "illkirch", "name": "Illkirch", "channel": "📍-illkirch", "hub": "Illkirch-Graffenstaden", "fallbackRadiusKm": 5,
+      "communes": ["Illkirch-Graffenstaden", "Ostwald"] },
+    { "slug": "geispolsheim", "name": "Geispolsheim", "channel": "📍-geispolsheim", "hub": "Geispolsheim", "fallbackRadiusKm": 5,
+      "communes": ["Geispolsheim", "Lingolsheim"] },
+    { "slug": "haguenau", "name": "Haguenau", "channel": "📍-haguenau", "hub": "Haguenau", "fallbackRadiusKm": 10,
+      "communes": ["Haguenau"] },
+    { "slug": "selestat", "name": "Sélestat", "channel": "📍-selestat", "hub": "Sélestat", "fallbackRadiusKm": 10,
+      "communes": ["Sélestat"] },
+    { "slug": "molsheim", "name": "Molsheim", "channel": "📍-molsheim", "hub": "Molsheim", "fallbackRadiusKm": 8,
+      "communes": ["Molsheim"] }
+  ]
+}

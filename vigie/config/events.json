@@ -1,0 +1,56 @@
+{
+  "_doc": "Événements surveillés. aliases = appellations reconnues (comparées après normalisation : minuscules, sans accents). patterns = expressions régulières sur le texte normalisé. requireAll = motifs obligatoires (évite « 30 ans de garantie »). Ajouter une extension = ajouter un bloc ici ou via /admin.",
+  "events": [
+    {
+      "slug": "pokemon-30-ans",
+      "name": "Pokémon 30 ans",
+      "label": "POKÉMON 30TH ANNIVERSARY",
+      "emoji": "🎉",
+      "active": true,
+      "aliases": ["Pokémon 30 ans", "Pokémon 30th Anniversary", "Pokémon 30e anniversaire", "Pokémon 30th", "30 ans de Pokémon", "30e anniversaire de Pokémon"],
+      "patterns": ["\\b30 ?(e|eme|ieme|th)? (anniversaire|anniversary)\\b", "\\b30 ans\\b", "\\b30th\\b", "\\b30eme\\b"],
+      "requireAll": ["\\bpokemon\\b"]
+    },
+    {
+      "slug": "regne-delta",
+      "name": "Règne Delta",
+      "label": "RÈGNE DELTA",
+      "emoji": "🧬",
+      "active": false,
+      "aliases": ["Règne Delta"],
+      "patterns": [],
+      "requireAll": [],
+      "note": "[à fournir] nom anglais et code d'extension"
+    },
+    {
+      "slug": "mega-evolution",
+      "name": "Méga-Évolution",
+      "label": "MÉGA-ÉVOLUTION",
+      "emoji": "💠",
+      "active": false,
+      "aliases": ["Méga-Évolution", "Mega Evolution"],
+      "patterns": [],
+      "requireAll": ["\\bpokemon\\b"]
+    },
+    {
+      "slug": "evolutions-prismatiques",
+      "name": "Évolutions Prismatiques",
+      "label": "ÉVOLUTIONS PRISMATIQUES",
+      "emoji": "🌈",
+      "active": false,
+      "aliases": ["Évolutions Prismatiques", "Prismatic Evolutions"],
+      "patterns": [],
+      "requireAll": []
+    },
+    {
+      "slug": "destinees-de-paldea",
+      "name": "Destinées de Paldea",
+      "label": "DESTINÉES DE PALDEA",
+      "emoji": "✨",
+      "active": false,
+      "aliases": ["Destinées de Paldea", "Paldean Fates"],
+      "patterns": [],
+      "requireAll": []
+    }
+  ]
+}

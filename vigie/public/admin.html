@@ -1,0 +1,142 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title>VIGIE Admin</title>
+  <link rel="icon" href="/icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/app.css">
+</head>
+<body>
+  <header class="top">
+    <div class="top-row">
+      <a class="brand" href="/"><img src="/icon.svg" alt="" width="30" height="30"><span>VIGIE <small>· admin</small></span></a>
+      <form id="login" class="row" style="margin-left:auto">
+        <input type="password" id="token" placeholder="Jeton admin (ADMIN_TOKEN)" aria-label="Jeton admin" style="width:220px">
+        <button class="btn small" type="submit">Connexion</button>
+      </form>
+    </div>
+    <nav class="tabs" role="tablist" id="admin-tabs">
+      <button class="tab" data-view="mod" aria-selected="true">🛡️ Modération <span class="count" id="pending-count" hidden></span></button>
+      <button class="tab" data-view="new" aria-selected="false">➕ Nouveau signal</button>
+      <button class="tab" data-view="stores" aria-selected="false">🏪 Magasins</button>
+      <button class="tab" data-view="communes" aria-selected="false">📍 Communes</button>
+      <button class="tab" data-view="events" aria-selected="false">🎴 Événements</button>
+      <button class="tab" data-view="sources" aria-selected="false">📡 Sources</button>
+      <button class="tab" data-view="discord" aria-selected="false">💬 Discord</button>
+    </nav>
+  </header>
+  <main>
+    <p class="empty" id="locked">Entrez le jeton admin défini dans <code>.env</code> (ADMIN_TOKEN).</p>
+
+    <section class="view" id="view-mod" hidden>
+      <p class="notice">Règle : on ne publie jamais une rumeur comme certaine. « Confirmer » = vous avez vérifié une source officielle (page de l’enseigne, annonce publique du magasin). Sinon : ajoutez une source ou laissez le niveau actuel.</p>
+      <div class="card"><h2>En attente</h2><div class="feed" id="pending"></div></div>
+      <div class="card"><h2>Derniers signaux publiés</h2><div class="feed" id="published"></div></div>
+    </section>
+
+    <section class="view" id="view-new" hidden>
+      <form class="card form-grid" id="new-signal">
+        <h2>Saisir une information publique</h2>
+        <div class="grid-2">
+          <label class="field">Magasin<select name="store_id" id="ns-store"></select></label>
+          <label class="field">Produit (tel qu’annoncé)<input type="text" name="product_name" required maxlength="160" placeholder="ETB Pokémon 30 ans"></label>
+          <label class="field">Type<select name="alert_type" id="ns-type"></select></label>
+          <label class="field">Événement<select name="event_slug" id="ns-event"></select></label>
+          <label class="field">Disponibilité (si la source le dit)<input type="text" name="availability_text" placeholder="Samedi"></label>
+          <label class="field">Heure (si la source le dit)<input type="text" name="time_text" placeholder="À l’ouverture"></label>
+          <label class="field">Quantité (si la source le dit)<input type="text" name="quantity_text" placeholder="laisser vide = « Information non confirmée »"></label>
+          <label class="field">Nature de la source<select name="source_kind" id="ns-kind"></select></label>
+          <label class="field">Lien de la source<input type="url" name="source_url" placeholder="https://…"></label>
+          <label class="field">Libellé de la source<input type="text" name="source_label" placeholder="Page Facebook officielle du magasin"></label>
+          <label class="field">Date de publication de la source<input type="datetime-local" name="published_at"></label>
+        </div>
+        <label class="toggle"><input type="checkbox" name="verify"> J’ai vérifié cette information auprès d’une source officielle (→ 🟢 Confirmé)</label>
+        <div class="row"><button class="btn primary" type="submit">Enregistrer</button><span class="muted small" id="ns-msg"></span></div>
+      </form>
+    </section>
+
+    <section class="view" id="view-stores" hidden>
+      <form class="card form-grid" id="store-form">
+        <h2 id="store-form-title">Ajouter un magasin</h2>
+        <input type="hidden" name="id">
+        <div class="grid-2">
+          <label class="field">Nom<input type="text" name="name" required></label>
+          <label class="field">Enseigne<input type="text" name="brand"></label>
+          <label class="field">Type<select name="store_type">
+            <option value="hypermarche">Hyper / supermarché</option><option value="culture">Culture & loisirs</option><option value="jouets">Jouets</option>
+            <option value="jeux-video">Jeux vidéo</option><option value="tcg">Boutique spécialisée TCG</option><option value="discount">Discount</option></select></label>
+          <label class="field">Portée<select name="scope"><option value="physical">🏪 Magasin physique</option><option value="online">🌐 Boutique en ligne</option></select></label>
+          <label class="field">Adresse<input type="text" name="address"></label>
+          <label class="field">Commune (67)<input type="text" name="commune" list="admin-communes" placeholder="Nom de commune"></label>
+          <label class="field">Latitude (publique)<input type="text" name="lat" inputmode="decimal"></label>
+          <label class="field">Longitude (publique)<input type="text" name="lon" inputmode="decimal"></label>
+          <label class="field">Téléphone (public)<input type="text" name="phone"></label>
+          <label class="field">Horaires<input type="text" name="opening_hours" placeholder="Mo-Sa 08:30-21:00"></label>
+          <label class="field">Lien<input type="url" name="url"></label>
+          <label class="field">Produits potentiellement vendus (séparés par des virgules)<input type="text" name="products" placeholder="booster, etb, coffret"></label>
+        </div>
+        <datalist id="admin-communes"></datalist>
+        <div class="row"><button class="btn primary" type="submit">Enregistrer</button><button class="btn small" type="reset" id="store-reset">Nouveau</button><span class="muted small" id="store-msg"></span></div>
+      </form>
+      <div class="card"><h2>Magasins (<span id="store-total">0</span>)</h2>
+        <input type="search" id="store-filter" placeholder="Filtrer (nom, ville, enseigne)">
+        <div class="table-wrap"><table><thead><tr><th>Nom</th><th>Ville</th><th>Type</th><th>Source</th><th></th></tr></thead><tbody id="store-table"></tbody></table></div></div>
+    </section>
+
+    <section class="view" id="view-communes" hidden>
+      <div class="card"><h2>Communes surveillées</h2>
+        <p class="muted small">« Prioritaire » = proposée en premier aux utilisateurs. « Salon » = salon Discord local qui reçoit les alertes de la commune (toutes vont aussi dans le salon du département).</p>
+        <input type="search" id="commune-filter" placeholder="Rechercher une commune (514 communes du 67)">
+        <div class="table-wrap"><table><thead><tr><th>Commune</th><th>CP</th><th>Prioritaire</th><th>Salon local</th></tr></thead><tbody id="commune-table"></tbody></table></div></div>
+      <form class="card form-grid" id="zone-form"><h2>Ajouter / modifier un salon local</h2>
+        <div class="grid-2"><label class="field">Nom<input type="text" name="name" required placeholder="Saverne"></label>
+        <label class="field">Salon Discord<input type="text" name="channel" required placeholder="📍-saverne"></label>
+        <label class="field">Commune centre<input type="text" name="hub" list="admin-communes"></label>
+        <label class="field">Rayon de rattachement auto (km)<input type="text" name="fallback_radius_km" value="8"></label></div>
+        <button class="btn" type="submit">Enregistrer le salon</button></form>
+    </section>
+
+    <section class="view" id="view-events" hidden>
+      <div class="card"><h2>Tester la reconnaissance</h2>
+        <div class="row"><input type="text" id="test-text" placeholder="Ex. : Coffret Dresseur d’Élite Pokémon 30th Anniversary — précommande"><button class="btn" id="test-btn">Tester</button></div>
+        <p id="test-out" class="small"></p></div>
+      <div class="feed" id="event-list"></div>
+      <form class="card form-grid" id="event-form"><h2>Ajouter / modifier un événement</h2>
+        <div class="grid-2"><label class="field">Identifiant (slug)<input type="text" name="slug" placeholder="regne-delta"></label>
+        <label class="field">Nom<input type="text" name="name" required></label>
+        <label class="field">Emoji<input type="text" name="emoji" maxlength="4"></label>
+        <label class="toggle"><input type="checkbox" name="active"> Actif (surveillé)</label></div>
+        <label class="field">Appellations (une par ligne)<textarea name="aliases"></textarea></label>
+        <label class="field">Motifs regex sur texte normalisé (optionnel, une par ligne)<textarea name="patterns"></textarea></label>
+        <label class="field">Motifs obligatoires (optionnel, ex. \bpokemon\b)<textarea name="requireAll"></textarea></label>
+        <button class="btn primary" type="submit">Enregistrer</button></form>
+    </section>
+
+    <section class="view" id="view-sources" hidden>
+      <p class="notice">Uniquement des pages publiques. robots.txt est respecté, la cadence est limitée et toute protection anti-robot suspend la source (aucun contournement). Réseaux sociaux : utiliser un flux RSS officiel ou saisir l’info à la main avec le lien du post.</p>
+      <form class="card form-grid" id="source-form"><h2>Surveiller une page</h2>
+        <div class="grid-2">
+          <label class="field">Type<select name="kind" id="src-kind"></select></label>
+          <label class="field">URL publique<input type="url" name="url" required></label>
+          <label class="field">Libellé<input type="text" name="label" placeholder="Fiche produit ETB — boutique X"></label>
+          <label class="field">Magasin lié (optionnel)<select name="store_id" id="src-store"></select></label>
+          <label class="field">Événement (optionnel)<select name="event_slug" id="src-event"></select></label>
+          <label class="field">Nature de la source<select name="source_kind" id="src-source-kind"></select></label>
+          <label class="field">Intervalle (minutes, ≥ 5)<input type="text" name="interval_min" value="30"></label>
+        </div>
+        <button class="btn primary" type="submit">Ajouter</button></form>
+      <div class="card"><h2>Sources</h2><div class="table-wrap"><table><thead><tr><th>Source</th><th>Type</th><th>Dernier passage</th><th>État</th><th></th></tr></thead><tbody id="source-table"></tbody></table></div></div>
+    </section>
+
+    <section class="view" id="view-discord" hidden>
+      <div class="card"><h2>Salons Discord</h2>
+        <p class="muted small">Chaque salon reçoit les alertes via un webhook défini dans <code>.env</code> (jamais exposé au navigateur). Sans webhook : les messages sont écrits dans <code>var/outbox.jsonl</code> (mode test). <code>npm run discord:setup</code> crée les salons et webhooks si un bot est configuré.</p>
+        <div class="table-wrap"><table><thead><tr><th>Salon</th><th>Variable</th><th>État</th></tr></thead><tbody id="discord-table"></tbody></table></div>
+        <p class="small" id="thresholds"></p></div>
+    </section>
+  </main>
+  <script src="/admin.js" type="module"></script>
+</body>
+</html>

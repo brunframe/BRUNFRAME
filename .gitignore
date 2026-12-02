@@ -6,3 +6,7 @@ node_modules/
 dist/
 .netlify/
 dist-single/
+
+# VIGIE (plateforme d’alertes)
+vigie/var/
+vigie/.env
